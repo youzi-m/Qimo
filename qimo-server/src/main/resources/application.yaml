@@ -1,0 +1,110 @@
+# ============================================================
+# Qimo 后端主配置
+# 说明：密钥一律走环境变量，不入库、不进 Git（NFR-SEC-05）
+# 环境差异放在 application-dev.yaml / application-prod.yaml
+# ============================================================
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    # 所有接口以 /api 开头，Controller 内不重复写（《04-接口设计》1.1）
+    context-path: /api
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: qimo
+  profiles:
+    active: dev
+  servlet:
+    multipart:
+      # 单文件 ≤10MB（CAP-01）
+      max-file-size: 10MB
+      max-request-size: 12MB
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:qimo}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    hikari:
+      # 2C2G 内存预算（《02-架构设计》7.1）
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 0
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+mybatis-plus:
+  # 单表 CRUD 用 MP，多表/聚合/子查询一律写 XML（《01-技术选型》3.4 规约 2）
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.qimo.pojo.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: info
+    com.qimo: debug
+  pattern:
+    # traceId 贯穿日志（NFR-OBS-01），由 TraceIdFilter 写入 MDC
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"
+
+# ------------------------------------------------------------
+# 业务配置（AppProperties 绑定）
+# ------------------------------------------------------------
+qimo:
+  jwt:
+    # 生产必须由环境变量注入，长度 ≥32 字节
+    secret: ${JWT_SECRET:qimo-dev-secret-key-please-change-in-production}
+    ttl: 604800000
+    token-name: Authorization
+  upload:
+    max-file-size: 10485760
+    max-question-count: 1000
+    max-library-count: 200
+    dedup-hours: 24
+  import:
+    core-pool-size: 1
+    max-pool-size: 1
+    queue-capacity: 10
+  storage:
+    type: ${STORAGE_TYPE:local}
+    endpoint: ${OSS_ENDPOINT:}
+    bucket: ${OSS_BUCKET:qimo}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    to: ${MAIL_TO:}
+  wechat:
+    appid: ${WECHAT_APPID:}
+    secret: ${WECHAT_SECRET:}

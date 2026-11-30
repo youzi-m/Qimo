@@ -1,0 +1,22 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# 日志与运行时产物
+logs/
+*.log
+*.tmp
+
+# 系统
+.DS_Store
+Thumbs.db

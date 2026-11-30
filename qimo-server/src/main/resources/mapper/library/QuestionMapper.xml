@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    复杂查询（多表 / 聚合 / 子查询）写在这里。
+    单表 CRUD 走 MyBatis-Plus，不写 XML（《01-技术选型》3.4 规约 2）。
+-->
+<mapper namespace="com.qimo.mapper.library.QuestionMapper">
+</mapper>
