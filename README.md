@@ -29,6 +29,9 @@ com.qimo
 
 Service 接口只声明方法，`impl` 目录留空待实现；Controller 已按《04-接口设计》把路由与出入参接好。
 
+> **启动前提**：七个 Service 接口目前都没有实现类，Spring 启动时会因找不到 Bean 而失败，
+> 这是空壳工程的预期状态。补上 `service/*/impl/*ServiceImpl` 并加上 `@Service` 后即可启动。
+
 ## 分层约定
 
 - controller：接参、`@Validated`、调 service、包 `Result`；不写业务分支、不开事务、不碰 mapper

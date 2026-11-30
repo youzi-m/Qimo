@@ -88,7 +88,7 @@ qimo:
     max-question-count: 1000
     max-library-count: 200
     dedup-hours: 24
-  import:
+  import-pool:
     core-pool-size: 1
     max-pool-size: 1
     queue-capacity: 10

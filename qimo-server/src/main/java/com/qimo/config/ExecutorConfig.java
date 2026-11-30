@@ -22,7 +22,7 @@ public class ExecutorConfig {
 
     @Bean("importExecutor")
     public ThreadPoolExecutor importExecutor() {
-        AppProperties.ImportPool pool = appProperties.getImport();
+        AppProperties.ImportPool pool = appProperties.getImportPool();
         AtomicInteger index = new AtomicInteger(1);
         return new ThreadPoolExecutor(
                 pool.getCorePoolSize(),
