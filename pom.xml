@@ -25,7 +25,6 @@
     <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>qimo</name>
-    <description>Qimo 期末复习刷题助手 - 后端工程</description>
 
     <modules>
         <module>qimo-common</module>
