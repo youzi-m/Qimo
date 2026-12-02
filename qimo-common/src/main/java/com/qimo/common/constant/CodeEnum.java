@@ -19,7 +19,7 @@ public enum CodeEnum {
     LOGIN_FAILED("A0101", "账号或密码错误"),
     /** 未登录，由拦截器返回 HTTP 401 */
     UNAUTHORIZED("A0102", "请先登录"),
-    USERNAME_INVALID("A0103", "用户名需 3–20 位，不能包含空格或特殊符号"),
+    USERNAME_INVALID("A0103", "用户名需 3–20 位，仅支持中文、字母、数字、下划线"),
     PASSWORD_INVALID("A0104", "密码长度需为 6–32 位"),
     USERNAME_EXISTS("A0105", "该用户名已被注册"),
     /** V1.5 邮箱验证码 */

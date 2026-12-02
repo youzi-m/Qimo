@@ -2,6 +2,7 @@ package com.qimo.handler;
 
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;
+import org.springframework.dao.DuplicateKeyException;
 import com.qimo.common.result.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.BindException;
@@ -44,6 +45,14 @@ public class GlobalExceptionHandler {
                 CodeEnum.PARAM_INVALID.getCode(),
                 fieldError.getDefaultMessage(),
                 Map.of("field", fieldError.getField()));
+    }
+
+    /** 唯一索引冲突：并发注册同名账号时数据库兜底抛出，转成可读提示 */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public Result<Object> handleDuplicateKey(DuplicateKeyException ex) {
+        log.warn("唯一键冲突: {}", ex.getMessage());
+        return Result.error(CodeEnum.USERNAME_EXISTS.getCode(),
+                CodeEnum.USERNAME_EXISTS.getMessage());
     }
 
     /** 兜底：其余所有异常。堆栈只进日志，对外统一 A0500，不暴露内部细节 */

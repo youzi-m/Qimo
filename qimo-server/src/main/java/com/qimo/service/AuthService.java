@@ -1,6 +1,7 @@
 package com.qimo.service;
 
 import com.qimo.pojo.dto.LoginDTO;
+import com.qimo.pojo.dto.RegisterDTO;
 import com.qimo.pojo.vo.LoginVO;
 
 /**
@@ -15,4 +16,11 @@ public interface AuthService {
      * @return 登录凭证与用户信息
      */
     LoginVO login(LoginDTO loginDTO);
+
+    /**
+     * 账号注册。
+     *
+     * @param registerDTO 注册入参
+     */
+    void register(RegisterDTO registerDTO);
 }

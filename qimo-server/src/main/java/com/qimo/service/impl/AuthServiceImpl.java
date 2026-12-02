@@ -1,5 +1,6 @@
 package com.qimo.service.impl;
 
+import com.qimo.common.constant.AvatarConstant;
 import com.qimo.common.constant.ChannelConstant;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;
@@ -7,6 +8,7 @@ import com.qimo.common.properties.JwtProperties;
 import com.qimo.common.util.JwtUtil;
 import com.qimo.mapper.AuthMapper;
 import com.qimo.pojo.dto.LoginDTO;
+import com.qimo.pojo.dto.RegisterDTO;
 import com.qimo.pojo.entity.User;
 import com.qimo.pojo.entity.WebUser;
 import com.qimo.pojo.vo.LoginVO;
@@ -16,12 +18,14 @@ import com.qimo.support.AvatarUrlBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 账号密码登录。
+ * 认证业务实现。
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -72,9 +76,56 @@ public class AuthServiceImpl implements AuthService {
                 .id(user.getId())
                 .username(webUser.getUsername())
                 .nickname(null)
-                .avatar(avatarUrlBuilder.toUrl(webUser.getAvatar())) // 拼成完整 URL
+                .avatar(avatarUrlBuilder.toUrl(webUser.getAvatar()))
                 .build();
 
         return LoginVO.builder().token(token).user(userVO).build();
+    }
+
+    /**
+     * 账号注册。
+     * 格式与重名校验通过后，在同一事务里插入 webuser 和 user 两张表。
+     * 并发同名请求由数据库唯一索引兜底，冲突异常由全局异常处理器转成提示。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void register(RegisterDTO registerDTO) {
+        String username = registerDTO.getUsername();
+        String password = registerDTO.getPassword();
+
+        // 1. 校验账号：3–20 位，只允许中文、字母、数字、下划线，出现其他字符就不过
+        if (username.length() < 3 || username.length() > 20
+                || username.matches(".*[^\\u4e00-\\u9fa5a-zA-Z0-9_].*")) {
+            throw new BaseException(CodeEnum.USERNAME_INVALID);
+        }
+
+        // 2. 校验密码长度
+        if (password.length() < 6 || password.length() > 32) {
+            throw new BaseException(CodeEnum.PASSWORD_INVALID);
+        }
+
+        // 3. 查重
+        if (authMapper.selectWebUserByUsername(username) != null) {
+            throw new BaseException(CodeEnum.USERNAME_EXISTS);
+        }
+
+        // 4. 插入 webuser
+        LocalDateTime now = LocalDateTime.now();
+        WebUser webUser = WebUser.builder()
+                .username(username)
+                .passwordHash(passwordEncoder.encode(password)) // 密码使用BCrypt 哈希
+                .avatar(AvatarConstant.DEFAULT_PRESET)
+                .createTime(now)
+                .updateTime(now)
+                .build();
+        authMapper.insertWebUser(webUser);
+
+        // 5. 插入根表，web_id 指向上一步的 id
+        User user = User.builder()
+                .webId(webUser.getId())
+                .createTime(now)
+                .updateTime(now)
+                .build();
+        authMapper.insertUser(user);
     }
 }

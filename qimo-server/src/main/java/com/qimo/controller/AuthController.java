@@ -2,6 +2,7 @@ package com.qimo.controller;
 
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.LoginDTO;
+import com.qimo.pojo.dto.RegisterDTO;
 import com.qimo.pojo.vo.LoginVO;
 import com.qimo.service.AuthService;
 import jakarta.validation.Valid;
@@ -29,5 +30,14 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginVO> login(@RequestBody @Valid LoginDTO loginDTO) {
         return Result.success(authService.login(loginDTO));
+    }
+
+    /**
+     * 账号注册，成功不返回任何数据。
+     */
+    @PostMapping("/register")
+    public Result<Void> register(@RequestBody @Valid RegisterDTO registerDTO) {
+        authService.register(registerDTO);
+        return Result.success();
     }
 }
