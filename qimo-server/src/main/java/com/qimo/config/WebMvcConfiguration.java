@@ -21,8 +21,8 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(jwtTokenUserInterceptor)
                 .addPathPatterns("/**")
-                // 登录、注册不需要 token
-                .excludePathPatterns("/auth/login", "/auth/register", "/auth/wechat")
+                // 登录、注册、退出不需要 token
+                .excludePathPatterns("/auth/login", "/auth/register", "/auth/wechat", "/auth/logout")
                 // 错误转发路径，不排除的话 404 会变成 401
                 .excludePathPatterns("/error")
                 // 健康检查，容器探活不带 token

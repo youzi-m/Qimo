@@ -40,4 +40,13 @@ public class AuthController {
         authService.register(registerDTO);
         return Result.success();
     }
+
+    /**
+     * 退出登录。
+     * token 的作废由前端清除本地凭证完成，服务端暂不做会话记录。
+     */
+    @PostMapping("/logout")
+    public Result<Void> logout() {
+        return Result.success();
+    }
 }
