@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 题库表 library（《03-数据库设计》二.2）。
+ * 题库表。
  * <p>一次 docx 导入产出一条记录，标题取上传文件名且不可修改。
  */
 @Data

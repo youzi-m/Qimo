@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 上传出参（《04-接口设计》4.1）。
+ * 上传返回结果。
  * <p>reused = true 时 libraryId 有值、taskId 为 null；反之亦然。
  */
 @Data

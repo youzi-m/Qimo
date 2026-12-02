@@ -5,7 +5,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 通用分页入参（《04-接口设计》1.6）。
+ * 通用分页入参。
  * <p>page 从 1 开始；size 默认值与上限由各接口自行约束。
  */
 @Data

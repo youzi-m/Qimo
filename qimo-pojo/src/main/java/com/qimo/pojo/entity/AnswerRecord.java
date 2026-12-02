@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 答题记录表 answer_record（《03-数据库设计》二.7）。
+ * 答题记录表。
  * <p>一次作答一行，只增不删；「错了几次」全部从这张表统计。
  * <p>{@code user_id}、{@code library_id} 为冗余字段，统计与错题次数免 join。
  */

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 取题出参（《04-接口设计》6.4），用于翻页、跳题与刷新恢复。
+ * 取题结果，用于翻页、跳题与刷新恢复。
  */
 @Data
 @Builder

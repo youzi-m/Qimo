@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 题号面板出参（《04-接口设计》6.5），全量返回，前端直接渲染。
+ * 题号面板，全量返回。
  */
 @Data
 @Builder

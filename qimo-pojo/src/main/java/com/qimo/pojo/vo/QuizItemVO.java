@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 题号面板中的一个格子（《04-接口设计》6.5）。
+ * 题号面板中的一个格子。
  */
 @Data
 @Builder

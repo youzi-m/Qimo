@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * Web 账号表 webuser（《03-数据库设计》二.2）。
+ * Web 账号表。
  * 存 Web 端的登录凭证与资料，通过 user.web_id 与根表一对一关联。
  * 登录时先查这张表校验密码，再拿 web_id 去 user 表取根 id。
  */

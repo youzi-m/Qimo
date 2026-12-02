@@ -7,7 +7,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 提交作答入参（《04-接口设计》6.3）。
+ * 提交作答入参。
  */
 @Data
 public class SubmitAnswerDTO implements Serializable {

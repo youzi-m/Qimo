@@ -12,8 +12,8 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 错题表 wrong_question（《03-数据库设计》二.8）。
- * <p>只存「当前还没消灭的错题」，答对即删（BR-WRONG-02）；不存错误次数，次数由答题记录统计得出。
+ * 错题表。
+ * 只存当前还没消灭的错题，答对即删；不存错误次数，由答题记录统计得出。
  */
 @Data
 @Builder

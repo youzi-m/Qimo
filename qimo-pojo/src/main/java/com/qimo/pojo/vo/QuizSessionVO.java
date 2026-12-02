@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 开始 / 继续 / 重做出参（《04-接口设计》6.2）。
+ * 开始、继续或重做的返回结果。
  * <p>当前题目随会话一起返回，免去首屏二次请求。
  */
 @Data

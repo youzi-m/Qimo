@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 开始 / 继续 / 重做入参（《04-接口设计》6.2）。
+ * 开始、继续或重做的入参。
  */
 @Data
 public class QuizStartDTO implements Serializable {

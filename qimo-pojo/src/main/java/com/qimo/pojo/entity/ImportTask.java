@@ -12,8 +12,8 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 上传任务表 import_task（《03-数据库设计》二.4）。
- * <p>状态机见《00-需求规格》6.5：PENDING → RUNNING → SUCCESS / FAILED，进入终态不可变更。
+ * 上传任务表。
+ * 状态机：PENDING → RUNNING → SUCCESS / FAILED，进入终态不可变更。
  * <p>该表无 update_time 字段，记录永久保留。
  */
 @Data

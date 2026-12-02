@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 题库卡片（《04-接口设计》5.3）。
+ * 题库卡片。
  * <p>卡片只展示题数相关数字，不展示正确率。
  */
 @Data

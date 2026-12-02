@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 错题本左侧卡片（《04-接口设计》7.1）。
+ * 错题本左侧卡片。
  * <p>wrongCount 按题去重：同一道题错多次仍算一道。
  */
 @Data

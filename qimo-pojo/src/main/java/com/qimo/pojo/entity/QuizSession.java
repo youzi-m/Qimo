@@ -12,8 +12,8 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 刷题会话表 quiz_session（《03-数据库设计》二.5）。
- * <p>同一用户同一题库同时只允许一条「进行中」记录（BR-SESSION-01）。
+ * 刷题会话表。
+ * 同一用户同一题库同时只允许一条「进行中」记录。
  */
 @Data
 @Builder

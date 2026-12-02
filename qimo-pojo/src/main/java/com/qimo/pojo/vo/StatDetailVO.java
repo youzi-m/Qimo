@@ -9,8 +9,8 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 单库统计详情出参（《04-接口设计》8.2）。
- * <p>统计按「次」计（答题记录条数），与错题本按「道」计刻意不同（BR-WRONG-06）。
+ * 单库统计详情。
+ * 统计按次计（答题记录条数），与错题本按道计不同。
  */
 @Data
 @Builder

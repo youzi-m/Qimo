@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 用户根表 user（《03-数据库设计》二.1）。
+ * 用户根表。
  * 这是唯一的用户身份，JWT 的 userId 和所有业务表的 user_id 都指向本表 id。
  * 它不存凭证和资料，只记录这个用户挂了哪几种登录方式。
  */

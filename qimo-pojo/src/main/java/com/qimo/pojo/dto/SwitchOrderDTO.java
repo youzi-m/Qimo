@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 切换出题顺序入参（《04-接口设计》6.1）。
+ * 切换出题顺序入参。
  */
 @Data
 public class SwitchOrderDTO implements Serializable {

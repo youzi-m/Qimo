@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 提交作答出参（《04-接口设计》6.3）。
+ * 提交作答返回结果。
  * <p>答错不是错误：一律 code = "0"，对错看 correct。
  */
 @Data

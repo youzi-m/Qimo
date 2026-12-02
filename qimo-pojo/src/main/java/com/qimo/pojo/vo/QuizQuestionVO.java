@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 刷题页的单道题（《04-接口设计》6.2 / 6.4）。
+ * 刷题页的单道题。
  * <p>未作答时不返回 standardAnswer，防止作答前被看到。
  */
 @Data

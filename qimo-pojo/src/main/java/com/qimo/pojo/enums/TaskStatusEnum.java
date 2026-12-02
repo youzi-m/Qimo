@@ -3,7 +3,7 @@ package com.qimo.pojo.enums;
 import lombok.Getter;
 
 /**
- * 导入任务状态（《00-需求规格》6.5 状态机）。
+ * 导入任务状态。
  * <p>状态只能单向流转：PENDING → RUNNING → SUCCESS / FAILED，进入终态不可变更。
  */
 @Getter

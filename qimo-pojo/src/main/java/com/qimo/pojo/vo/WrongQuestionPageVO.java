@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 某题库错题列表出参（《04-接口设计》7.4）。
+ * 某题库的错题列表。
  */
 @Data
 @Builder

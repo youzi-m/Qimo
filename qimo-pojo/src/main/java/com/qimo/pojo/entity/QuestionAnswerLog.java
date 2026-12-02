@@ -12,8 +12,8 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 答案修正记录表 question_answer_log（《03-数据库设计》二.9）。
- * <p>每次修正标准答案都留一条旧值快照（BR-FIX-02）。
+ * 答案修正记录表。
+ * 每次修正标准答案都留一条旧值快照。
  */
 @Data
 @Builder

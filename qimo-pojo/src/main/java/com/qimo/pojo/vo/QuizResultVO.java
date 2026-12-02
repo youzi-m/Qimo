@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 结果页出参（《04-接口设计》6.6）。
+ * 结果页数据。
  * <p>accuracy = round(correctCount / total × 100)，未作答按 0 分计。
  */
 @Data

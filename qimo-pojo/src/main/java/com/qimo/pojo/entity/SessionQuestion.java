@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 题目顺序表 session_question（《03-数据库设计》二.6）。
+ * 题目顺序表。
  * <p>开始刷题时把本次顺序写死，之后翻页、跳题、刷新都只读这张表。
  */
 @Data

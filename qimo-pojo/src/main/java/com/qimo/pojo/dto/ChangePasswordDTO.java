@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 修改密码入参（《04-接口设计》3.2）。
+ * 修改密码入参。
  */
 @Data
 public class ChangePasswordDTO implements Serializable {

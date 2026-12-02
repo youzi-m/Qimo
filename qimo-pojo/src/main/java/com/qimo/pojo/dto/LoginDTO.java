@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 账号密码登录入参（《04-接口设计》2.2）。
+ * 账号密码登录入参。
  */
 @Data
 public class LoginDTO implements Serializable {

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 错题本右侧的单道错题（《04-接口设计》7.4）。
+ * 错题本右侧的单道错题。
  */
 @Data
 @Builder

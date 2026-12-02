@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 题库预览中的题目（《04-接口设计》5.1）。
+ * 题库预览中的题目。
  * <p>不返回 analysis：解析入库但任何界面都不展示。
  */
 @Data

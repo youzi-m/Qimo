@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 注册入参（《04-接口设计》2.1）。注册成功不签发 token。
+ * 注册入参。注册成功不签发 token。
  */
 @Data
 public class RegisterDTO implements Serializable {

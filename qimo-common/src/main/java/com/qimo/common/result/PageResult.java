@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 分页响应体。
- * <p>契约见《04-接口设计》1.6：data 固定 {@code { total, list }}。
+ * 分页数据，固定 {@code { total, list }} 两个字段。
  *
  * @param <T> 列表元素类型
  */

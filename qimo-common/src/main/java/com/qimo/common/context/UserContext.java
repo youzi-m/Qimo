@@ -3,7 +3,7 @@ package com.qimo.common.context;
 /**
  * 当前登录用户上下文（ThreadLocal）。
  * 拦截器验签后写入，请求结束在 afterCompletion 里清理。
- * Service 层通过它取当前用户，不信任前端传参（NFR-SEC-02）。
+ * 业务层通过它取当前用户，不信任前端传参。
  */
 public final class UserContext {
 

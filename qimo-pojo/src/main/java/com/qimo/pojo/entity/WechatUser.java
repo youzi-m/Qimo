@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 微信账号表 wechatuser（《03-数据库设计》二.3）。
+ * 微信账号表。
  * 存小程序端的登录凭证与资料，通过 user.wx_id 与根表一对一关联。
  * 小程序首次登录时创建，与 webuser 的昵称头像互不干扰。
  */

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * JWT 配置，对应 application.yml 的 {@code qimo.jwt.*}。
- * <p>密钥走环境变量，不入库、不进 Git（NFR-SEC-05）。
+ * 密钥走环境变量，不入库、不进 Git。
  */
 @Data
 @Component

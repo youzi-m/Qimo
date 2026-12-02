@@ -5,7 +5,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 更新资料入参（《04-接口设计》3.3）。只更新传了的字段。
+ * 更新资料入参。只更新传了的字段。
  */
 @Data
 public class UpdateProfileDTO implements Serializable {

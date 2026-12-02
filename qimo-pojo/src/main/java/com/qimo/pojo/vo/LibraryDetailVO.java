@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 题库详情与预览出参（《04-接口设计》5.1）。
+ * 题库详情与预览。
  * <p>total 同时承担「共 N 题」与分页总数两个角色。
  */
 @Data

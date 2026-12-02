@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 切换出题顺序出参（《04-接口设计》6.1）。
+ * 切换出题顺序返回结果。
  */
 @Data
 @Builder

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 错题次数排行的一项（《04-接口设计》8.2）。
+ * 错题次数排行的一项。
  */
 @Data
 @Builder

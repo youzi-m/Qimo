@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 任务状态出参（《04-接口设计》4.2）。
+ * 任务状态。
  */
 @Data
 @Builder

@@ -1,12 +1,10 @@
 # ============================================================
 # Qimo 后端主配置
-# 说明：密钥一律走环境变量，不入库、不进 Git（NFR-SEC-05）
 # 环境差异放在 application-dev.yml / application-prod.yml
 # ============================================================
 server:
-  port: ${SERVER_PORT:8080}
+  port: 8080
   servlet:
-    # 所有接口以 /api 开头，Controller 内不重复写（《04-接口设计》1.1）
     context-path: /api
 
 spring:
@@ -19,18 +17,16 @@ spring:
       charset: UTF-8
       force: true
   datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:qimo}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: ${MYSQL_USER:root}
-    password: ${MYSQL_PASSWORD:}
+    driver-class-name: ${MYSQL_DRIVER:com.mysql.cj.jdbc.Driver}
+    url: ${MYSQL_URL}
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
     hikari:
-      # 2C2G 内存预算（《02-架构设计》7.1）
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 3000
 
 mybatis-plus:
-  # 单表 CRUD 用 MP，多表/聚合/子查询一律写 XML（《01-技术选型》3.4 规约 2）
   mapper-locations: classpath*:mapper/**/*.xml
   type-aliases-package: com.qimo.pojo.entity
   configuration:
@@ -55,20 +51,13 @@ logging:
     root: info
     com.qimo: debug
   pattern:
-    # traceId 贯穿日志（NFR-OBS-01），由 TraceIdFilter 写入 MDC
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"
 
-# ------------------------------------------------------------
-# 业务配置（AppProperties 绑定）
-# ------------------------------------------------------------
 qimo:
   jwt:
-    # 生产必须由环境变量注入，长度 ≥32 字节
-    secret: ${JWT_SECRET:qimo-dev-secret-key-please-change-in-production}
+    secret: ${JWT_SECRET}
     ttl: 604800000
     token-name: token
   storage:
-    # OSS 公网域名，结尾带斜杠
-    public-base-url: ${OSS_PUBLIC_BASE_URL:https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/}
-    # 预设头像目录，结尾带斜杠
-    preset-avatar-prefix: ${OSS_PRESET_AVATAR_PREFIX:static/avatar/}
+    public-base-url: ${OSS_PUBLIC_BASE_URL}
+    preset-avatar-prefix: static/avatar/

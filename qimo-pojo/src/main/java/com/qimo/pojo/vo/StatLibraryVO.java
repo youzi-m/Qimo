@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 统计页左侧题库条目（《04-接口设计》8.1）。
+ * 统计页左侧题库条目。
  */
 @Data
 @Builder

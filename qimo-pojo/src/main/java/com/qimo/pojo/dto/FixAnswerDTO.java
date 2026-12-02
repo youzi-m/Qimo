@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 修正标准答案入参（《04-接口设计》5.5）。
+ * 修正标准答案入参。
  */
 @Data
 public class FixAnswerDTO implements Serializable {

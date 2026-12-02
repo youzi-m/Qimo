@@ -6,7 +6,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 小程序微信登录入参（《04-接口设计》2.4）。
+ * 微信登录入参。
  */
 @Data
 public class WechatLoginDTO implements Serializable {
