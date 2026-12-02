@@ -47,10 +47,15 @@
         </dependency>
 
         <!-- 缓存：会话白名单与限流计数 -->
+        <!-- 本地还没装 Redis，先注释掉。这个 starter 会自动创建 Redis 连接工厂和健康检查，
+             启动时会不停重连 6379 并刷错误日志。等做会话白名单时取消注释，
+             同时恢复 application.yml 里的 spring.data.redis.* 配置。 -->
+        <!--
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
+        -->
 
         <!-- docx 解析 -->
         <dependency>
@@ -74,6 +79,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
+        </dependency>
+
+        <!-- BCrypt 密码加密（只引加密模块，不引整个 Spring Security） -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
         </dependency>
     </dependencies>
 

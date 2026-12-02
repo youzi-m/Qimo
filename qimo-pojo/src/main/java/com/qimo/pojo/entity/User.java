@@ -12,8 +12,9 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 用户表 user（《03-数据库设计》二.1）。
- * <p>openid 与 username 至少有一个；两者都有即为已绑定。
+ * 用户根表 user（《03-数据库设计》二.1）。
+ * 这是唯一的用户身份，JWT 的 userId 和所有业务表的 user_id 都指向本表 id。
+ * 它不存凭证和资料，只记录这个用户挂了哪几种登录方式。
  */
 @Data
 @Builder
@@ -24,29 +25,17 @@ public class User implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /** 主键 */
+    /** 主键，即 JWT userId 与业务表 user_id */
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 微信 openid，唯一，可空 */
-    private String openid;
+    /** Web 账号 id，逻辑外键 → webuser.id，可空 */
+    private Long webId;
 
-    /** 账号，唯一，可空 */
-    private String username;
+    /** 微信账号 id，逻辑外键 → wechatuser.id，可空 */
+    private Long wxId;
 
-    /** 密码哈希（BCrypt），可空 */
-    private String passwordHash;
-
-    /** 注册邮箱，唯一，可空；V1 不写入，V1.5 启用 */
-    private String email;
-
-    /** 昵称，小程序填写 */
-    private String nickname;
-
-    /** 头像地址（预设或上传） */
-    private String avatar;
-
-    /** 创建时间 */
+    /** 创建时间，即该用户进入系统的时间 */
     private LocalDateTime createTime;
 
     /** 更新时间 */

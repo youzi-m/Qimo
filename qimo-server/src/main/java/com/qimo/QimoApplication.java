@@ -10,6 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * <p>模块化单体，单进程部署（《01-技术选型与决策》3.1.3）。
  */
 @SpringBootApplication
+@MapperScan("com.qimo.mapper")
 public class QimoApplication {
 
     public static void main(String[] args) {

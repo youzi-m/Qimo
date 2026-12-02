@@ -32,11 +32,11 @@ public final class JwtUtil {
     public static String createJwt(String secret, long ttlMillis, Map<String, Object> claims) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
-                .claims(claims)
-                .issuedAt(new Date(now))
-                .expiration(new Date(now + ttlMillis))
-                .signWith(key(secret))
-                .compact();
+                .claims(claims) // 自定义载荷
+                .issuedAt(new Date(now)) // 签发时间
+                .expiration(new Date(now + ttlMillis)) // 过期时间
+                .signWith(key(secret)) // 签名密钥
+                .compact(); // 压缩为字符串
     }
 
     /**

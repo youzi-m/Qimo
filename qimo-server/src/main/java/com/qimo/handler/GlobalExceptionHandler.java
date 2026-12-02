@@ -1,0 +1,56 @@
+package com.qimo.handler;
+
+import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.exception.BaseException;
+import com.qimo.common.result.Result;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.Map;
+
+/**
+ * 全局异常处理。
+ * 业务代码只管 throw，这里统一转成 Result 返回。
+ * 未登录不在这里处理，401 由拦截器直接写响应。
+ */
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    /** 业务异常：密码错、资源不存在这类预期内的失败，记 warn 就够 */
+    @ExceptionHandler(BaseException.class)
+    public Result<Object> handleBusiness(BaseException ex) {
+        log.warn("业务异常: code={}, message={}", ex.getCode(), ex.getMessage());
+        return Result.error(ex.getCode(), ex.getMessage(), ex.getData());
+    }
+
+    /** 参数校验失败：@Valid 没通过，返回 A0400 并带上哪个字段错了 */
+    @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
+    public Result<Object> handleInvalid(Exception ex) {
+        FieldError fieldError = ex instanceof MethodArgumentNotValidException m
+                ? m.getBindingResult().getFieldError()
+                : ((BindException) ex).getBindingResult().getFieldError();
+
+        if (fieldError == null) {
+            return Result.error(CodeEnum.PARAM_INVALID.getCode(),
+                    CodeEnum.PARAM_INVALID.getMessage());
+        }
+
+        return Result.error(
+                CodeEnum.PARAM_INVALID.getCode(),
+                fieldError.getDefaultMessage(),
+                Map.of("field", fieldError.getField()));
+    }
+
+    /** 兜底：其余所有异常。堆栈只进日志，对外统一 A0500，不暴露内部细节 */
+    @ExceptionHandler(Exception.class)
+    public Result<Object> handleOther(Exception ex) {
+        log.error("系统异常", ex);
+        return Result.error(CodeEnum.SYSTEM_ERROR.getCode(),
+                CodeEnum.SYSTEM_ERROR.getMessage());
+    }
+}

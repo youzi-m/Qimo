@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 
 /**
- * 当前用户信息出参（《04-接口设计》3.1）。
+ * 用户信息。
  */
 @Data
 @Builder
@@ -24,6 +24,9 @@ public class UserVO implements Serializable {
     /** 账号 */
     private String username;
 
-    /** 头像地址 */
+    /** 昵称 */
+    private String nickname;
+
+    /** 头像完整地址 */
     private String avatar;
 }

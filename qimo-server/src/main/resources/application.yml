@@ -1,16 +1,13 @@
 # ============================================================
 # Qimo 后端主配置
 # 说明：密钥一律走环境变量，不入库、不进 Git（NFR-SEC-05）
-# 环境差异放在 application-dev.yaml / application-prod.yaml
+# 环境差异放在 application-dev.yml / application-prod.yml
 # ============================================================
 server:
   port: ${SERVER_PORT:8080}
   servlet:
     # 所有接口以 /api 开头，Controller 内不重复写（《04-接口设计》1.1）
     context-path: /api
-    encoding:
-      charset: UTF-8
-      force: true
 
 spring:
   application:
@@ -18,10 +15,9 @@ spring:
   profiles:
     active: dev
   servlet:
-    multipart:
-      # 单文件 ≤10MB（CAP-01）
-      max-file-size: 10MB
-      max-request-size: 12MB
+    encoding:
+      charset: UTF-8
+      force: true
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:qimo}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
@@ -32,18 +28,6 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 3000
-  data:
-    redis:
-      host: ${REDIS_HOST:127.0.0.1}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      database: 0
-      timeout: 3000ms
-      lettuce:
-        pool:
-          max-active: 8
-          max-idle: 8
-          min-idle: 0
 
 mybatis-plus:
   # 单表 CRUD 用 MP，多表/聚合/子查询一律写 XML（《01-技术选型》3.4 规约 2）
@@ -82,29 +66,9 @@ qimo:
     # 生产必须由环境变量注入，长度 ≥32 字节
     secret: ${JWT_SECRET:qimo-dev-secret-key-please-change-in-production}
     ttl: 604800000
-    token-name: Authorization
-  upload:
-    max-file-size: 10485760
-    max-question-count: 1000
-    max-library-count: 200
-    dedup-hours: 24
-  import-pool:
-    core-pool-size: 1
-    max-pool-size: 1
-    queue-capacity: 10
+    token-name: token
   storage:
-    type: ${STORAGE_TYPE:local}
-    endpoint: ${OSS_ENDPOINT:}
-    bucket: ${OSS_BUCKET:qimo}
-    access-key-id: ${OSS_ACCESS_KEY_ID:}
-    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
-  mail:
-    enabled: ${MAIL_ENABLED:false}
-    host: ${MAIL_HOST:}
-    port: ${MAIL_PORT:465}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    to: ${MAIL_TO:}
-  wechat:
-    appid: ${WECHAT_APPID:}
-    secret: ${WECHAT_SECRET:}
+    # OSS 公网域名，结尾带斜杠
+    public-base-url: ${OSS_PUBLIC_BASE_URL:https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/}
+    # 预设头像目录，结尾带斜杠
+    preset-avatar-prefix: ${OSS_PRESET_AVATAR_PREFIX:static/avatar/}

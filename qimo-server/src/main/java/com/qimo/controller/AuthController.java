@@ -1,0 +1,33 @@
+package com.qimo.controller;
+
+import com.qimo.common.result.Result;
+import com.qimo.pojo.dto.LoginDTO;
+import com.qimo.pojo.vo.LoginVO;
+import com.qimo.service.AuthService;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 认证接口。
+ */
+@Slf4j
+@RestController
+@RequestMapping("/auth")
+public class AuthController {
+
+    @Autowired
+    private AuthService authService;
+
+    /**
+     * 账号密码登录。
+     */
+    @PostMapping("/login")
+    public Result<LoginVO> login(@RequestBody @Valid LoginDTO loginDTO) {
+        return Result.success(authService.login(loginDTO));
+    }
+}

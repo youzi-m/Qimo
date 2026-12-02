@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * JWT 配置，对应 application.yaml 的 {@code qimo.jwt.*}。
+ * JWT 配置，对应 application.yml 的 {@code qimo.jwt.*}。
  * <p>密钥走环境变量，不入库、不进 Git（NFR-SEC-05）。
  */
 @Data
@@ -20,5 +20,5 @@ public class JwtProperties {
     private long ttl = 604800000L;
 
     /** 请求头名称 */
-    private String tokenName = "Authorization";
+    private String tokenName = "token";
 }
