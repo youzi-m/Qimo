@@ -4,9 +4,6 @@ import com.qimo.pojo.entity.User;
 import com.qimo.pojo.entity.WebUser;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Param;
-
-import java.time.LocalDateTime;
 
 /**
  * 用户资料相关的数据访问。
@@ -27,7 +24,7 @@ public interface UserMapper {
     WebUser selectWebUserById(Long id);
 
     /**
-     * 更新用户信息，只更新非空字段。
+     * 更新 Web 账号，只更新实体里非空的字段（XML 动态 SQL）。
      */
-    void updatePassword(WebUser webUser);
+    void updateWebUser(WebUser webUser);
 }

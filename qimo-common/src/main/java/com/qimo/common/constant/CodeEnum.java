@@ -28,6 +28,7 @@ public enum CodeEnum {
     PASSWORD_NOT_SET("A0108", "该账号未设置密码"),
     PASSWORD_SAME("A0109", "新密码不能与原密码相同"),
     OLD_PASSWORD_WRONG("A0110", "原密码错误"),
+    AVATAR_INVALID("A0112", "头像编号不存在"),
 
     // ==================== A02xx 资源状态 ====================
     NOT_FOUND("A0201", "资源不存在"),
