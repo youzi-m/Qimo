@@ -3,15 +3,18 @@ package com.qimo.controller;
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.ChangePasswordDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
+import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
 import com.qimo.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户接口。
@@ -48,5 +51,22 @@ public class UserController {
     public Result<String> updateAvatar(@RequestBody @Valid UpdateAvatarDTO dto) {
         String avatar = userService.updateAvatar(dto);
         return Result.success(avatar);
+    }
+
+    /**
+     * 修改昵称。
+     */
+    @PutMapping("/nickname")
+    public Result<String> updateNickname(@RequestBody @Valid UpdateNicknameDTO dto) {
+        String nickname = userService.updateNickname(dto);
+        return Result.success(nickname);
+    }
+
+    /**
+     * 上传头像。
+     */
+    @PostMapping("/avatar/upload")
+    public Result<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
+        return Result.success(userService.uploadAvatar(file));
     }
 }

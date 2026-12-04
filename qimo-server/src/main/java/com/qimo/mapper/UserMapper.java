@@ -2,6 +2,7 @@ package com.qimo.mapper;
 
 import com.qimo.pojo.entity.User;
 import com.qimo.pojo.entity.WebUser;
+import com.qimo.pojo.entity.WechatUser;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
@@ -27,4 +28,15 @@ public interface UserMapper {
      * 更新 Web 账号，只更新实体里非空的字段（XML 动态 SQL）。
      */
     void updateWebUser(WebUser webUser);
+
+    /**
+     * 按 id 查微信账号行。
+     */
+    @Select("select * from wechatuser where id = #{id}")
+    WechatUser selectWechatUserById(Long id);
+
+    /**
+     * 更新微信账号，只更新实体里非空的字段（XML 动态 SQL）。
+     */
+    void updateWechatUser(WechatUser wechatUser);
 }

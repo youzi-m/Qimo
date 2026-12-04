@@ -2,6 +2,7 @@ package com.qimo.mapper;
 
 import com.qimo.pojo.entity.User;
 import com.qimo.pojo.entity.WebUser;
+import com.qimo.pojo.entity.WechatUser;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -26,6 +27,18 @@ public interface AuthMapper {
     User selectUserByWebId(Long webId);
 
     /**
+     * 按 wx_id 查用户根表行。
+     */
+    @Select("select * from user where wx_id = #{wxId}")
+    User selectUserByWxId(Long wxId);
+
+    /**
+     * 按 openid 查微信账号行。
+     */
+    @Select("select * from wechatuser where openid = #{openid}")
+    WechatUser selectWechatUserByOpenid(String openid);
+
+    /**
      * 新增 Web 账号，插入后把自增主键回填到 id 字段。
      */
     @Insert("insert into webuser (username, password_hash, avatar, create_time, update_time) " +
@@ -35,9 +48,19 @@ public interface AuthMapper {
 
     /**
      * 新增用户根表行，插入后把自增主键回填到 id 字段。
+     * web_id / wx_id 按登录方式二选一，未用的留 NULL。
      */
-    @Insert("insert into user (web_id, create_time, update_time) " +
-            "values (#{webId}, #{createTime}, #{updateTime})")
+    @Insert("insert into user (web_id, wx_id, create_time, update_time) " +
+            "values (#{webId}, #{wxId}, #{createTime}, #{updateTime})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void insertUser(User user);
+
+    /**
+     * 新增微信账号，插入后把自增主键回填到 id 字段。
+     */
+    @Insert("insert into wechatuser (openid, nickname, avatar, create_time, update_time) " +
+            "values (#{openid}, #{nickname}, #{avatar}, #{createTime}, #{updateTime})")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    void insertWechatUser(WechatUser wechatUser);
+
 }

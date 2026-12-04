@@ -17,9 +17,11 @@ public enum CodeEnum {
     // ==================== A01xx 认证与账号 ====================
     /** 用户不存在与密码错误共用，避免被试探出哪些账号存在 */
     LOGIN_FAILED("A0101", "账号或密码错误"),
+    /** 微信登录失败：code 无效/已使用/微信接口异常（同 A0101，文案区别于账号密码登录） */
+    WECHAT_LOGIN_FAILED("A0101", "微信登录失败，请重试"),
     /** 未登录，由拦截器返回 HTTP 401 */
     UNAUTHORIZED("A0102", "请先登录"),
-    USERNAME_INVALID("A0103", "用户名需 3–20 位，仅支持中文、字母、数字、下划线"),
+    USERNAME_INVALID("A0103", "用户名需 2–20 位，仅支持中文、字母、数字、下划线"),
     PASSWORD_INVALID("A0104", "密码长度需为 6–32 位"),
     USERNAME_EXISTS("A0105", "该用户名已被注册"),
     /** V1.5 邮箱验证码 */
@@ -48,6 +50,14 @@ public enum CodeEnum {
     // ==================== A04xx 参数 ====================
     /** 通用参数错误，带 data.field 时指出具体字段 */
     PARAM_INVALID("A0400", "参数非法"),
+    /** 小程序昵称不合规 */
+    NICKNAME_INVALID("A0400", "昵称长度需为 1–16 字"),
+    /** 头像文件为空 */
+    AVATAR_FILE_EMPTY("A0400", "文件为空"),
+    /** 头像超过 2MB */
+    AVATAR_FILE_TOO_LARGE("A0400", "文件过大，最大 2MB"),
+    /** 头像格式不符 */
+    AVATAR_TYPE_INVALID("A0400", "仅支持 jpg/png 格式"),
     LIMIT_EXCEEDED("A0401", "操作过于频繁，请稍后再试"),
     ORDER_MODE_INVALID("A0402", "出题顺序取值非法"),
     SCOPE_INVALID("A0403", "重做范围取值非法"),

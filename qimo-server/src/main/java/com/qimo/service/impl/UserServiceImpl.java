@@ -1,6 +1,5 @@
 package com.qimo.service.impl;
 
-import com.qimo.common.constant.AvatarConstant;
 import com.qimo.common.constant.ChannelConstant;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.context.UserContext;
@@ -9,20 +8,27 @@ import com.qimo.mapper.AuthMapper;
 import com.qimo.mapper.UserMapper;
 import com.qimo.pojo.dto.ChangePasswordDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
+import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
 import com.qimo.pojo.entity.User;
 import com.qimo.pojo.entity.WebUser;
+import com.qimo.pojo.entity.WechatUser;
 import com.qimo.service.UserService;
 import com.qimo.support.AvatarUrlBuilder;
+import com.qimo.support.OssStorage;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 
 /**
  * 用户资料业务。
  */
+@Slf4j
 @Service
 public class UserServiceImpl implements UserService {
 
@@ -37,6 +43,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private AvatarUrlBuilder avatarUrlBuilder;
+
+    @Autowired
+    private OssStorage ossStorage;
 
     /**
      * 修改密码。
@@ -77,8 +86,8 @@ public class UserServiceImpl implements UserService {
         //查询当前 Web 账号行
         String username = dto.getUsername();
 
-        // 1. 格式：3–20 位，只允许字母、数字、下划线
-        if (username.length() < 3 || username.length() > 20
+        // 1. 格式：2–20 位，只允许字母、数字、下划线
+        if (username.length() < 2 || username.length() > 20
                 || username.matches(".*[^\\u4e00-\\u9fa5a-zA-Z0-9_].*")) {
             throw new BaseException(CodeEnum.USERNAME_INVALID);
         }
@@ -127,6 +136,84 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
+     * 修改昵称。
+     * 仅小程序账号支持：格式校验通过后更新 wechatuser.nickname，返回新昵称。
+     * 昵称允许重名，不查重。
+     */
+    @Override
+    public String updateNickname(UpdateNicknameDTO dto) {
+        String nickname = dto.getNickname();
+
+        // 1. 格式：1–16 字
+        if (nickname.isEmpty() || nickname.length() > 16) {
+            throw new BaseException(CodeEnum.NICKNAME_INVALID);
+        }
+
+        // 2. 查当前微信账号行
+        WechatUser wechatUser = getCurrentWechatUser();
+
+        // 3. 更新昵称
+        wechatUser.setNickname(nickname);
+        wechatUser.setUpdateTime(LocalDateTime.now());
+        userMapper.updateWechatUser(wechatUser);
+        return nickname;
+    }
+
+    /**
+     * 上传头像。
+     * 仅小程序账号支持：校验通过后原图直传 OSS，库存完整 URL。
+     * 先传 OSS 再更库，库失败删新对象防孤儿；成功后尽力清旧图。
+     */
+    @Override
+    public String uploadAvatar(MultipartFile file) {
+        // 1. 取当前微信账号（内含 MINI 端校验）
+        WechatUser wechatUser = getCurrentWechatUser();
+
+        // 2. 非空、大小 ≤2MB
+        if (file == null || file.isEmpty()) {
+            throw new BaseException(CodeEnum.AVATAR_FILE_EMPTY);
+        }
+        if (file.getSize() > 2 * 1024 * 1024) {
+            throw new BaseException(CodeEnum.AVATAR_FILE_TOO_LARGE);
+        }
+
+        // 3. 格式：扩展名 + MIME 双重校验
+        String name = (file.getOriginalFilename() == null ? "" : file.getOriginalFilename()).toLowerCase();
+        String mime = file.getContentType();
+        boolean isPng = name.endsWith(".png") && "image/png".equals(mime);
+        boolean isJpg = (name.endsWith(".jpg") || name.endsWith(".jpeg")) && "image/jpeg".equals(mime);
+        if (!isPng && !isJpg) {
+            throw new BaseException(CodeEnum.AVATAR_TYPE_INVALID);
+        }
+
+        // 4. 读字节，原图直传 OSS（png 存 .png，jpg 统一存 .jpg；时间戳防重名）
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            log.warn("头像文件读取失败: {}", ex.getMessage());
+            throw new BaseException(CodeEnum.AVATAR_TYPE_INVALID);
+        }
+        String newUrl = ossStorage.uploadAvatar(wechatUser.getId(), bytes,
+                isPng ? "png" : "jpg", isPng ? "image/png" : "image/jpeg");
+
+        // 5. 更新数据库；失败删掉刚传的对象，避免孤儿文件
+        String oldUrl = wechatUser.getAvatar();
+        wechatUser.setAvatar(newUrl);
+        wechatUser.setUpdateTime(LocalDateTime.now());
+        try {
+            userMapper.updateWechatUser(wechatUser);
+        } catch (RuntimeException ex) {
+            ossStorage.deleteByUrl(newUrl);
+            throw ex;
+        }
+
+        // 6. 尽力清理旧头像（只清 qimo/avatar/ 下自己的旧图，默认头像不受影响）
+        ossStorage.deleteByUrl(oldUrl);
+        return newUrl;
+    }
+
+    /**
      * 取当前登录用户的 Web 账号行。
      * 仅 Web 端可调用；根表缺 web_id 或账号行缺失都视为越权。
      */
@@ -148,5 +235,29 @@ public class UserServiceImpl implements UserService {
             throw new BaseException(CodeEnum.FORBIDDEN);
         }
         return webUser;
+    }
+
+    /**
+     * 取当前登录用户的微信账号行。
+     * 仅小程序端可调用；根表缺 wx_id 或账号行缺失都视为越权。
+     */
+    private WechatUser getCurrentWechatUser() {
+        // 仅小程序端可操作用户资料
+        if (!ChannelConstant.MINI.equals(UserContext.getChannel())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 查根表拿 wx_id
+        User user = userMapper.selectById(UserContext.getUserId());
+        if (user == null || user.getWxId() == null) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 查微信账号行
+        WechatUser wechatUser = userMapper.selectWechatUserById(user.getWxId());
+        if (wechatUser == null) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+        return wechatUser;
     }
 }

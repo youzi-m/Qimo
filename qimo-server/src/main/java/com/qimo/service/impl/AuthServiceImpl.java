@@ -3,18 +3,24 @@ package com.qimo.service.impl;
 import com.qimo.common.constant.AvatarConstant;
 import com.qimo.common.constant.ChannelConstant;
 import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.constant.WechatConstant;
 import com.qimo.common.exception.BaseException;
 import com.qimo.common.properties.JwtProperties;
 import com.qimo.common.util.JwtUtil;
 import com.qimo.mapper.AuthMapper;
+import com.qimo.mapper.UserMapper;
 import com.qimo.pojo.dto.LoginDTO;
 import com.qimo.pojo.dto.RegisterDTO;
+import com.qimo.pojo.dto.WechatLoginDTO;
 import com.qimo.pojo.entity.User;
 import com.qimo.pojo.entity.WebUser;
+import com.qimo.pojo.entity.WechatUser;
 import com.qimo.pojo.vo.LoginVO;
 import com.qimo.pojo.vo.UserVO;
 import com.qimo.service.AuthService;
 import com.qimo.support.AvatarUrlBuilder;
+import com.qimo.support.WechatClient;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,11 +33,15 @@ import java.util.Map;
 /**
  * 认证业务实现。
  */
+@Slf4j
 @Service
 public class AuthServiceImpl implements AuthService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private WechatClient wechatClient;
 
     @Autowired
     private AuthMapper authMapper;
@@ -41,6 +51,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Autowired
     private AvatarUrlBuilder avatarUrlBuilder;
+
+    @Autowired
+    private UserMapper userMapper;
 
     /**
      * 账号密码登录。
@@ -93,8 +106,8 @@ public class AuthServiceImpl implements AuthService {
         String username = registerDTO.getUsername();
         String password = registerDTO.getPassword();
 
-        // 1. 校验账号：3–20 位，只允许中文、字母、数字、下划线，出现其他字符就不过
-        if (username.length() < 3 || username.length() > 20
+        // 1. 校验账号：2–20 位，只允许中文、字母、数字、下划线，出现其他字符就不过
+        if (username.length() < 2 || username.length() > 20
                 || username.matches(".*[^\\u4e00-\\u9fa5a-zA-Z0-9_].*")) {
             throw new BaseException(CodeEnum.USERNAME_INVALID);
         }
@@ -128,4 +141,70 @@ public class AuthServiceImpl implements AuthService {
                 .build();
         authMapper.insertUser(user);
     }
+
+    /**
+     * 小程序微信登录。
+     * code 换 openid 后按新老用户分流：老用户直接取资料；新用户在同一事务里
+     * 先插 wechatuser（默认昵称「微信用户」+ 默认头像完整 URL）再插 user 根表。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public LoginVO wechatLogin(WechatLoginDTO wechatLoginDTO) {
+        // 1. code 换 openid
+        String openid = wechatClient.code2Session(wechatLoginDTO.getCode());
+
+        // 2. 查微信账号，判断新老用户
+        WechatUser wechatUser = authMapper.selectWechatUserByOpenid(openid);
+        User user = new User();
+        if (wechatUser == null) {
+            // 3. 新用户：同一事务插入 wechatuser 和 user 根表
+            LocalDateTime now = LocalDateTime.now();
+            wechatUser = WechatUser.builder()
+                    .openid(openid)
+                    .nickname(WechatConstant.DEFAULT_NICKNAME)
+                    .avatar(WechatConstant.DEFAULT_AVATAR)
+                    .createTime(now)
+                    .updateTime(now)
+                    .build();
+            authMapper.insertWechatUser(wechatUser);
+
+            user = User.builder()
+                    .wxId(wechatUser.getId())
+                    .createTime(now)
+                    .updateTime(now)
+                    .build();
+            authMapper.insertUser(user);
+        } else {
+            // 4. 老用户：直接用库里的资料
+            user = authMapper.selectUserByWxId(wechatUser.getId());
+            if (user == null) {
+                // wx_id 存在但根表缺行，属数据异常，正常流程到不了这里
+                log.error("微信账号存在但用户根表缺行: wechatuserId={}", wechatUser.getId());
+                throw new BaseException(CodeEnum.SYSTEM_ERROR);
+            }
+            //  更新登入时间
+            wechatUser.setUpdateTime(LocalDateTime.now());
+            userMapper.updateWechatUser(wechatUser);
+        }
+
+        // 5. 签发 token，channel = MINI
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("userId", user.getId());
+        claims.put("channel", ChannelConstant.MINI);
+        String token = JwtUtil.createJwt(jwtProperties.getSecret(), jwtProperties.getTtl(), claims);
+
+        // 6. 组装用户信息：小程序端 username 恒为 null，nickname/avatar 取 wechatuser
+        UserVO userVO = UserVO.builder()
+                .id(user.getId())
+                .nickname(wechatUser.getNickname())
+                .avatar(wechatUser.getAvatar())
+                .build();
+
+        return LoginVO.builder()
+                .token(token)
+                .user(userVO)
+                .build();
+    }
+
+
 }

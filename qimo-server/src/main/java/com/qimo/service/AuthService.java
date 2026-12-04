@@ -2,6 +2,7 @@ package com.qimo.service;
 
 import com.qimo.pojo.dto.LoginDTO;
 import com.qimo.pojo.dto.RegisterDTO;
+import com.qimo.pojo.dto.WechatLoginDTO;
 import com.qimo.pojo.vo.LoginVO;
 
 /**
@@ -23,4 +24,12 @@ public interface AuthService {
      * @param registerDTO 注册入参
      */
     void register(RegisterDTO registerDTO);
+
+    /**
+     * 小程序微信登录：code 换 openid，首次登录自动建号。
+     *
+     * @param wechatLoginDTO 微信登录入参
+     * @return 登录凭证与用户信息
+     */
+    LoginVO wechatLogin(WechatLoginDTO wechatLoginDTO);
 }

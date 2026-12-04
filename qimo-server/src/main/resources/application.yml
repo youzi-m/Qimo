@@ -16,6 +16,9 @@ spring:
     encoding:
       charset: UTF-8
       force: true
+    multipart:
+      max-file-size: 10MB      # 与 CAP-01 对齐；头像 2MB 在业务层单独校验
+      max-request-size: 12MB
   datasource:
     driver-class-name: ${MYSQL_DRIVER:com.mysql.cj.jdbc.Driver}
     url: ${MYSQL_URL}
@@ -59,5 +62,13 @@ qimo:
     ttl: 604800000
     token-name: token
   storage:
-    public-base-url: ${OSS_PUBLIC_BASE_URL}
+    public-base-url: https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/
     preset-avatar-prefix: static/avatar/
+  wechat:
+    appid: ${WECHAT_APPID:}
+    secret: ${WECHAT_SECRET:}
+  oss:
+    endpoint: oss-cn-hangzhou.aliyuncs.com
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
+    bucket: qimoyouzi

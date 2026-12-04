@@ -2,7 +2,9 @@ package com.qimo.service;
 
 import com.qimo.pojo.dto.ChangePasswordDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
+import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户资料业务。
@@ -31,4 +33,20 @@ public interface UserService {
      * @return 头像完整地址
      */
     String updateAvatar(UpdateAvatarDTO dto);
+
+    /**
+     * 修改昵称。
+     *
+     * @param dto 新昵称
+     * @return 修改后的昵称
+     */
+    String updateNickname(UpdateNicknameDTO dto);
+
+    /**
+     * 上传头像。
+     *
+     * @param file 头像图片文件
+     * @return 新头像完整地址
+     */
+    String uploadAvatar(MultipartFile file);
 }

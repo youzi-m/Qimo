@@ -15,4 +15,15 @@
         where id = #{id}
     </update>
 
+    <!-- 更新微信账号，只更新非空字段 -->
+    <update id="updateWechatUser" parameterType="com.qimo.pojo.entity.WechatUser">
+        update wechatuser
+        <set>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="avatar != null and avatar != ''">avatar = #{avatar},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </set>
+        where id = #{id}
+    </update>
+
 </mapper>
