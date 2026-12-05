@@ -12,11 +12,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 
 /**
  * 阿里云 OSS 存储。
  * 客户端懒加载：配置缺失不阻断启动，首次上传时报 A0500（与 WechatClient 行为对齐）。
- * 只封装头像上传与按 URL 删除；docx 源文件上传后续复用这个类扩展。
+ * 头像按 URL 管理，私有 DOCX 原文件按对象路径管理。
  */
 @Slf4j
 @Component
@@ -24,6 +25,9 @@ public class OssStorage {
 
     /** 用户上传头像的目录前缀，删除只清这个前缀下的对象（预置头像 static/avatar/ 不动） */
     private static final String AVATAR_PREFIX = "qimo/avatar/";
+
+    /** 文档对象目录。 */
+    private static final String DOCX_PREFIX = "qimo/docx/";
 
     private final OssProperties ossProperties;
     private final String publicBaseUrl;
@@ -77,6 +81,31 @@ public class OssStorage {
             client().deleteObject(ossProperties.getBucket(), key);
         } catch (Exception ex) {
             log.warn("删除旧头像对象失败（已忽略）: 原因={}", ex.getMessage());
+        }
+    }
+
+    /** 保存 DOCX 原文件，输入流由调用方关闭。 */
+    public void putDocx(String fileKey, InputStream input, long fileSize) {
+        ObjectMetadata metadata = new ObjectMetadata();
+        metadata.setContentLength(fileSize);
+        metadata.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        try {
+            client().putObject(ossProperties.getBucket(), fileKey, input, metadata);
+        } catch (RuntimeException ex) {
+            log.error("上传 DOCX 到 OSS 失败，fileKey={}", fileKey, ex);
+            throw new BaseException(CodeEnum.SYSTEM_ERROR);
+        }
+    }
+
+    /** 清理本次多传的文档，删除失败时由 OSS 生命周期兜底。 */
+    public void deleteDocxBestEffort(String fileKey) {
+        if (fileKey == null || !fileKey.startsWith(DOCX_PREFIX)) {
+            return;
+        }
+        try {
+            client().deleteObject(ossProperties.getBucket(), fileKey);
+        } catch (RuntimeException ex) {
+            log.warn("删除 DOCX 失败，fileKey={}", fileKey, ex);
         }
     }
 

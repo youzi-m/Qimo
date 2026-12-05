@@ -178,7 +178,9 @@ public class UserServiceImpl implements UserService {
         }
 
         // 3. 格式：扩展名 + MIME 双重校验
+        // 3.1 校验文件名（忽略大小写）
         String name = (file.getOriginalFilename() == null ? "" : file.getOriginalFilename()).toLowerCase();
+        // 3.2 校验 MIME 防止上传非图片文件改扩展名
         String mime = file.getContentType();
         boolean isPng = name.endsWith(".png") && "image/png".equals(mime);
         boolean isJpg = (name.endsWith(".jpg") || name.endsWith(".jpeg")) && "image/jpeg".equals(mime);

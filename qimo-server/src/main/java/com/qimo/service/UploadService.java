@@ -1,0 +1,17 @@
+package com.qimo.service;
+
+import com.qimo.pojo.vo.UploadVO;
+import org.springframework.web.multipart.MultipartFile;
+
+/** 文档上传业务。 */
+public interface UploadService {
+
+    /**
+     * 上传文档并创建导入任务，命中复用时返回已有题库。
+     *
+     * @param file DOCX 文件
+     * @param questionType 文档题型，V1 固定为 choice
+     * @return 任务 ID 或已有题库 ID
+     */
+    UploadVO upload(MultipartFile file, String questionType);
+}

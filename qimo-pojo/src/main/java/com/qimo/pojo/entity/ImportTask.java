@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 /**
  * 上传任务表。
  * 状态机：PENDING → RUNNING → SUCCESS / FAILED，进入终态不可变更。
- * <p>该表无 update_time 字段，记录永久保留。
+ * <p>任务记录永久保留，更新时间由数据库维护。
  */
 @Data
 @Builder
@@ -41,11 +41,32 @@ public class ImportTask implements Serializable {
     /** 文件 SHA-256 指纹，24 小时去重用 */
     private String fileHash;
 
+    /** 文档题型，V1 固定 choice */
+    private String questionType;
+
     /** 任务状态，见 TaskStatusEnum：0 待处理 1 进行中 2 成功 3 失败 */
     private Integer status;
 
     /** 产出的题库 id，成功后回填，删库后置空 */
     private Long libraryId;
+
+    /** 成功导入的题数 */
+    private Integer importedCount;
+
+    /** 结构不合格而跳过的题数 */
+    private Integer skipCount;
+
+    /** 已导入题目中待补答案的题数 */
+    private Integer pendingAnswerCount;
+
+    /** Worker 领取任务的时间 */
+    private LocalDateTime startTime;
+
+    /** 成功或失败的时间 */
+    private LocalDateTime finishTime;
+
+    /** 最后更新时间，由数据库维护 */
+    private LocalDateTime updateTime;
 
     /** 失败码 */
     private String errorCode;

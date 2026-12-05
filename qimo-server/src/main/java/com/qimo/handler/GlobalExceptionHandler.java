@@ -4,7 +4,9 @@ import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;
 import org.springframework.dao.DuplicateKeyException;
 import com.qimo.common.result.Result;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -53,6 +55,17 @@ public class GlobalExceptionHandler {
         log.warn("唯一键冲突: {}", ex.getMessage());
         return Result.error(CodeEnum.USERNAME_EXISTS.getCode(),
                 CodeEnum.USERNAME_EXISTS.getMessage());
+    }
+
+    /** 文档超出上传限制时，Spring 可能在进入 Controller 前拒绝请求。 */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<Object> handleMaxUploadSize(MaxUploadSizeExceededException ex,
+                                               HttpServletRequest request) {
+        String uploadPath = request.getContextPath() + "/upload";
+        if ("POST".equals(request.getMethod()) && uploadPath.equals(request.getRequestURI())) {
+            return Result.error(CodeEnum.FILE_TOO_LARGE.getCode(), CodeEnum.FILE_TOO_LARGE.getMessage());
+        }
+        return handleOther(ex);
     }
 
     /** 兜底：其余所有异常。堆栈只进日志，对外统一 A0500，不暴露内部细节 */
