@@ -5,6 +5,7 @@ import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
 import com.qimo.mapper.ImportTaskMapper;
 import com.qimo.mapper.LibraryMapper;
+import com.qimo.parser.DocxParserRegistry;
 import com.qimo.pojo.entity.ImportTask;
 import com.qimo.pojo.enums.TaskStatusEnum;
 import com.qimo.pojo.vo.UploadVO;
@@ -52,6 +53,9 @@ public class UploadServiceImpl implements UploadService {
     private ImportTaskMapper importTaskMapper;
 
     @Autowired
+    private DocxParserRegistry parserRegistry;
+
+    @Autowired
     private LibraryMapper libraryMapper;
 
     @Autowired
@@ -74,13 +78,17 @@ public class UploadServiceImpl implements UploadService {
         if (userId == null) {
             throw new BaseException(CodeEnum.UNAUTHORIZED);
         }
+        //拿到原始文件名
         String fileName = validateUpload(file, questionType);
 
         // 2. 算文件指纹，命中 24 小时复用时直接返回题库
         String fileHash = calculateFileHash(file);
-        Long libraryId = importTaskMapper.selectReusableLibraryId(userId, fileHash);
+        Long libraryId = importTaskMapper.selectReusableLibraryId(userId, fileHash, questionType);
         if (libraryId != null) {
-            return reusedResult(libraryId);
+            return UploadVO.builder()
+                    .reused(true)
+                    .libraryId(libraryId)
+                    .build();
         }
 
         // 3. 上传前预检，名额已经用完时尽早返回
@@ -108,27 +116,26 @@ public class UploadServiceImpl implements UploadService {
         }
 
         // 6. PENDING 任务已提交，尝试交给后台
-        //importTaskDispatcher.trySubmit(result.getTaskId());
+        importTaskDispatcher.trySubmit(result.getTaskId());
         return result;
     }
 
     /** 校验文件和题型，返回原始文件名。 */
     private String validateUpload(MultipartFile file, String questionType) {
         if (file == null || file.isEmpty()) {
-            throw invalidParam("file", "请选择要上传的文件");
+            throw new BaseException(CodeEnum.PARAM_INVALID, "请选择要上传的文件");
         }
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new BaseException(CodeEnum.FILE_TOO_LARGE);
         }
         if (questionType == null) {
-            throw invalidParam("questionType", "请选择文档题型");
+            throw new BaseException(CodeEnum.PARAM_INVALID, "请选择文档题型");
         }
-        if (!"choice".equals(questionType)) {
-            throw new BaseException(CodeEnum.QUESTION_TYPE_UNSUPPORTED);
-        }
+        // 支持哪些题型交给解析器注册表判断，新增题型不用改这里
+        parserRegistry.require(questionType);
         String originalName = file.getOriginalFilename();
         if (originalName == null || originalName.isBlank()) {
-            throw invalidParam("file", "文件名不能为空");
+            throw new BaseException(CodeEnum.PARAM_INVALID, "文件名不能为空");
         }
         // 某些客户端会传来本地路径，数据库只保存最后一段文件名
         String path = originalName.replace('\\', '/');
@@ -136,8 +143,10 @@ public class UploadServiceImpl implements UploadService {
         if (!fileName.toLowerCase(Locale.ROOT).endsWith(".docx")) {
             throw new BaseException(CodeEnum.FILE_TYPE_INVALID);
         }
-        if (fileName.codePointCount(0, fileName.length()) > 255) {
-            throw invalidParam("file", "文件名不能超过 255 个字符");
+        // 题库标题取文件名去掉 .docx 后缀，library.title 为 varchar(128)；
+        // 文件名上限 120 含后缀，去后缀后最多 115 字符，低于 128
+        if (fileName.codePointCount(0, fileName.length()) > 120) {
+            throw new BaseException(CodeEnum.PARAM_INVALID, "文件名不能超过 120 个字符");
         }
         return fileName;
     }
@@ -212,9 +221,13 @@ public class UploadServiceImpl implements UploadService {
     /** 在同一事务内复查复用、检查名额并插入任务。 */
     private UploadVO checkAndInsertTask(ImportTask task) {
         try {
-            Long libraryId = importTaskMapper.selectReusableLibraryId(task.getUserId(), task.getFileHash());
+            Long libraryId = importTaskMapper.selectReusableLibraryId(
+                    task.getUserId(), task.getFileHash(), task.getQuestionType());
             if (libraryId != null) {
-                return reusedResult(libraryId);
+                return UploadVO.builder()
+                        .reused(true)
+                        .libraryId(libraryId)
+                        .build();
             }
             // 4. 检查名额是否足够
             checkUploadLimit(task.getUserId());
@@ -235,18 +248,5 @@ public class UploadServiceImpl implements UploadService {
             log.error("查询或写入导入任务失败，fileKey={}", task.getFileKey(), ex);
             throw new BaseException(CodeEnum.SYSTEM_ERROR);
         }
-    }
-
-    /** 返回已存在的题库。 */
-    private UploadVO reusedResult(Long libraryId) {
-        return UploadVO.builder()
-                .reused(true)
-                .libraryId(libraryId)
-                .build();
-    }
-
-    /** 参数错误时带上字段名，方便前端提示。 */
-    private BaseException invalidParam(String field, String message) {
-        return new BaseException(CodeEnum.PARAM_INVALID, message, Map.of("field", field));
     }
 }

@@ -58,6 +58,7 @@ public enum CodeEnum {
     AVATAR_FILE_TOO_LARGE("A0400", "文件过大，最大 2MB"),
     /** 头像格式不符 */
     AVATAR_TYPE_INVALID("A0400", "仅支持 jpg/png 格式"),
+
     LIMIT_EXCEEDED("A0401", "操作过于频繁，请稍后再试"),
     ORDER_MODE_INVALID("A0402", "出题顺序取值非法"),
     SCOPE_INVALID("A0403", "重做范围取值非法"),
@@ -70,6 +71,10 @@ public enum CodeEnum {
     FILE_TOO_LARGE("A0410", "文件大小不能超过 10MB"),
     LIBRARY_LIMIT("A0411", "题库数量已达上限"),
     TASK_BUSY("A0412", "已有任务正在解析，请稍后再试"),
+    /** 文档损坏或无法识别，没解析出任何有效题目 */
+    PARSE_FAILED("A0413", "文档解析失败，请检查文件后重新上传"),
+    /** 单个题库题目数超过上限 */
+    QUESTION_LIMIT_EXCEEDED("A0414", "题目数不能超过 1000 道，请拆分后重新上传"),
 
     // ==================== A05xx 系统 ====================
     SYSTEM_ERROR("A0500", "服务器开小差了，请稍后再试"),

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.LibraryMapper">
+
+    <!-- 新建题库，question_type 由任务带入 -->
+    <insert id="insertLibrary" parameterType="com.qimo.pojo.entity.Library"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into library
+            (user_id, title, question_type, question_count, create_time, update_time)
+        values
+            (#{userId}, #{title}, #{questionType}, #{questionCount},
+             #{createTime}, #{updateTime})
+    </insert>
+
+</mapper>

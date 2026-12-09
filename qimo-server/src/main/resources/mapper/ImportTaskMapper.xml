@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.ImportTaskMapper">
+
+    <!-- 复用条件：同用户 + 同文件指纹 + 同题型，且成功未满 24 小时 -->
+    <select id="selectReusableLibraryId" resultType="java.lang.Long">
+        select library_id
+        from import_task
+        where user_id = #{userId}
+          and file_hash = #{fileHash}
+          and question_type = #{questionType}
+          and status = 2
+          and library_id is not null
+          and finish_time &gt;= now() - interval 24 hour
+        order by finish_time desc, id desc
+        limit 1
+    </select>
+
+    <!-- 新增任务，自增主键回填到实体 id -->
+    <insert id="insertTask" parameterType="com.qimo.pojo.entity.ImportTask"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into import_task
+            (user_id, file_name, file_key, file_hash, question_type, status, create_time)
+        values
+            (#{userId}, #{fileName}, #{fileKey}, #{fileHash},
+             #{questionType}, #{status}, #{createTime})
+    </insert>
+
+    <!-- 只允许 RUNNING 的任务写入失败，避免覆盖已进入终态的任务 -->
+    <update id="updateStatusToFailed">
+        update import_task
+        set status = 3,
+            finish_time = now(),
+            error_code = #{errorCode},
+            error_msg = #{errorMsg}
+        where id = #{taskId} and status = 1
+    </update>
+
+    <!-- 回填题库与三个计数；返回 0 说明状态已被改过，调用方必须回滚 -->
+    <update id="updateStatusToSuccess">
+        update import_task
+        set status = 2,
+            library_id = #{libraryId},
+            imported_count = #{importedCount},
+            skip_count = #{skipCount},
+            pending_answer_count = #{pendingAnswerCount},
+            finish_time = now()
+        where id = #{taskId} and status = 1
+    </update>
+
+</mapper>

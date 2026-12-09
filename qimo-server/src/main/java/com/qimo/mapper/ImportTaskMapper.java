@@ -1,26 +1,19 @@
 package com.qimo.mapper;
 
 import com.qimo.pojo.entity.ImportTask;
-import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /** 导入任务相关的数据访问。 */
 @Mapper
 public interface ImportTaskMapper {
 
-    /** 查询同用户、同文件最近 24 小时成功导入的题库。 */
-    @Select("""
-            select library_id from import_task
-            where user_id = #{userId} and file_hash = #{fileHash}
-              and status = 2 and library_id is not null
-              and finish_time >= now() - interval 24 hour
-            order by finish_time desc, id desc limit 1
-            """)
+    /** 查询同用户、同文件、同题型最近 24 小时成功导入的题库。SQL 见 ImportTaskMapper.xml */
     Long selectReusableLibraryId(@Param("userId") Long userId,
-                                 @Param("fileHash") String fileHash);
+                                 @Param("fileHash") String fileHash,
+                                 @Param("questionType") String questionType);
 
     /** 统计该用户待处理和进行中的任务。 */
     @Select("select count(*) from import_task where user_id = #{userId} and status in (0, 1)")
@@ -30,12 +23,26 @@ public interface ImportTaskMapper {
     @Select("select count(*) from import_task where status = 0")
     long countPending();
 
-    /** 新增导入任务，插入后将自增主键回填到 id。 */
-    @Insert("""
-            insert into import_task
-                (user_id, file_name, file_key, file_hash, question_type, status, create_time)
-            values (#{userId}, #{fileName}, #{fileKey}, #{fileHash}, #{questionType}, #{status}, #{createTime})
-            """)
-    @Options(useGeneratedKeys = true, keyProperty = "id")
+    /** 新增导入任务，插入后将自增主键回填到 id。SQL 见 ImportTaskMapper.xml */
     int insertTask(ImportTask task);
+
+    /** 更新任务状态为处理中。 */
+    @Update("update import_task set status = 1, start_time = now() where id = #{taskId} and status = 0")
+    Long updateStatusToProcessing(Long taskId);
+
+    /** 根据任务 id 查询任务详情。 */
+    @Select("select * from import_task where id = #{taskId} and status = 1")
+    ImportTask selectById(Long taskId);
+
+    /** 更新任务状态为失败。SQL 见 ImportTaskMapper.xml */
+    int updateStatusToFailed(@Param("taskId") Long taskId,
+                             @Param("errorCode") String errorCode,
+                             @Param("errorMsg") String errorMsg);
+
+    /** 回填题库与统计，把任务置为成功。SQL 见 ImportTaskMapper.xml */
+    int updateStatusToSuccess(@Param("taskId") Long taskId,
+                              @Param("libraryId") Long libraryId,
+                              @Param("importedCount") int importedCount,
+                              @Param("skipCount") int skipCount,
+                              @Param("pendingAnswerCount") int pendingAnswerCount);
 }

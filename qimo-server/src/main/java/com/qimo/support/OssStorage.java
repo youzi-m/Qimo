@@ -1,7 +1,10 @@
 package com.qimo.support;
 
+import com.aliyun.oss.ClientException;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
+import com.aliyun.oss.OSSException;
+import com.aliyun.oss.model.OSSObject;
 import com.aliyun.oss.model.ObjectMetadata;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;
@@ -106,6 +109,30 @@ public class OssStorage {
             client().deleteObject(ossProperties.getBucket(), fileKey);
         } catch (RuntimeException ex) {
             log.warn("删除 DOCX 失败，fileKey={}", fileKey, ex);
+        }
+    }
+
+    /**
+     * 按 fileKey 读取 DOCX 原始流。
+     * 返回的流由调用方关闭，关闭流会释放 OSS 连接。
+     */
+    public InputStream getDocx(String fileKey) {
+        if (fileKey == null || fileKey.isBlank()) {
+            throw new BaseException(CodeEnum.NOT_FOUND, "任务文件不存在");
+        }
+
+        try {
+            OSSObject object = client().getObject(ossProperties.getBucket(), fileKey);
+            return object.getObjectContent();
+        } catch (OSSException ex) {
+            log.error("读取 OSS 文件失败，fileKey={}, errorCode={}", fileKey, ex.getErrorCode(), ex);
+            if ("NoSuchKey".equals(ex.getErrorCode())) {
+                throw new BaseException(CodeEnum.NOT_FOUND, "任务文件不存在");
+            }
+            throw new BaseException(CodeEnum.SYSTEM_ERROR);
+        } catch (ClientException ex) {
+            log.error("连接 OSS 失败，fileKey={}", fileKey, ex);
+            throw new BaseException(CodeEnum.SYSTEM_ERROR);
         }
     }
 

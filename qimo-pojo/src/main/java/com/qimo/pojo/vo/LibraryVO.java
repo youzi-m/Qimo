@@ -27,6 +27,9 @@ public class LibraryVO implements Serializable {
     /** 题库名称 */
     private String title;
 
+    /** 题库题型：choice 选择题 / fill 填空题 */
+    private String questionType;
+
     /** 创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;

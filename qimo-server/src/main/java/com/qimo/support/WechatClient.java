@@ -3,6 +3,7 @@ package com.qimo.support;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;
 import com.qimo.common.properties.WechatProperties;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -67,5 +68,22 @@ public class WechatClient {
             throw new BaseException(CodeEnum.WECHAT_LOGIN_FAILED);
         }
         return result.getOpenid();
+    }
+
+    /**
+     * 微信 jscode2session 响应，仅本类使用。
+     * 成功时返回 openid；失败时只有 errcode / errmsg。session_key 不接收。
+     */
+    @Data
+    static class Jscode2SessionResult {
+
+        /** 用户唯一标识 */
+        private String openid;
+
+        /** 错误码，成功时无此字段 */
+        private Integer errcode;
+
+        /** 错误信息 */
+        private String errmsg;
     }
 }

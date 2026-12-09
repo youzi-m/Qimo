@@ -12,19 +12,19 @@ import org.springframework.stereotype.Component;
 @Component
 public class ImportTaskDispatcher {
 
-//    @Autowired
-//    @Qualifier("importTaskExecutor")
-//    private TaskExecutor importTaskExecutor;
-//
-//    @Autowired
-//    private ImportTaskWorker worker;
-//
-//    /** 投递失败时保留 PENDING，供扫描器补投。 */
-//    public void trySubmit(Long taskId) {
-//        try {
-//            importTaskExecutor.execute(() -> worker.run(taskId));
-//        } catch (RuntimeException ex) {
-//            log.warn("任务投递失败，保留 PENDING，taskId={}", taskId, ex);
-//        }
-//    }
+    @Autowired
+    @Qualifier("importTaskExecutor")
+    private TaskExecutor importTaskExecutor;
+
+    @Autowired
+    private ImportTaskWorker worker;
+
+    /** 投递失败时保留 PENDING，供扫描器补投。 */
+    public void trySubmit(Long taskId) {
+        try {
+            importTaskExecutor.execute(() -> worker.run(taskId));
+        } catch (RuntimeException ex) {
+            log.warn("任务投递失败，保留 PENDING，taskId={}", taskId, ex);
+        }
+    }
 }

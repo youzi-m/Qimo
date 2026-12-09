@@ -34,6 +34,9 @@ public class Library implements Serializable {
     /** 题库名称（取文件名，不可改） */
     private String title;
 
+    /** 题库题型：choice 选择题 / fill 填空题 */
+    private String questionType;
+
     /** 题目数量（冗余字段，删单题时同步减 1） */
     private Integer questionCount;
 

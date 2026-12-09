@@ -26,7 +26,7 @@ public class UploadController {
             @RequestParam(value = "questionType", required = false) String questionType) {
         UploadVO result = uploadService.upload(file, questionType);
         if (Boolean.TRUE.equals(result.getReused())) {
-            return Result.success("该文件已导入过，已为你打开原题库", result);
+            return Result.success("该文件已按此题型导入过，已为你打开原题库", result);
         }
         return Result.success(result);
     }

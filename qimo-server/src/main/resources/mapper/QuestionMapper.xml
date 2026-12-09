@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.QuestionMapper">
+
+    <!-- 一条多值 insert 写入一批题；可空字段显式声明 jdbcType -->
+    <insert id="insertBatch">
+        insert into question
+            (library_id, seq, type, stem, options, answer, analysis, create_time, update_time)
+        values
+        <foreach collection="questions" item="q" separator=",">
+            (#{q.libraryId}, #{q.seq}, #{q.type}, #{q.stem}, #{q.options},
+             #{q.answer,jdbcType=VARCHAR}, #{q.analysis,jdbcType=LONGVARCHAR},
+             #{q.createTime}, #{q.updateTime})
+        </foreach>
+    </insert>
+
+</mapper>

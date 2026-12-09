@@ -36,8 +36,8 @@ public class Question implements Serializable {
     /** 题库内题号，从 1 起，删题后不重排（允许跳号） */
     private Integer seq;
 
-    /** 题型，见 QuestionTypeEnum：1 选择题 2 填空题 */
-    private Integer type;
+    /** 题型，见 QuestionTypeConstant：choice 选择题 fill 填空题 */
+    private String type;
 
     /** 题干 */
     private String stem;

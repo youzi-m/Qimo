@@ -41,7 +41,7 @@ public class ImportTask implements Serializable {
     /** 文件 SHA-256 指纹，24 小时去重用 */
     private String fileHash;
 
-    /** 文档题型，V1 固定 choice */
+    /** 文档题型，取值见 QuestionTypeConstant：choice / fill */
     private String questionType;
 
     /** 任务状态，见 TaskStatusEnum：0 待处理 1 进行中 2 成功 3 失败 */
@@ -53,7 +53,7 @@ public class ImportTask implements Serializable {
     /** 成功导入的题数 */
     private Integer importedCount;
 
-    /** 结构不合格而跳过的题数 */
+    /** 因题型不符被过滤、未写入 question 的题块数 */
     private Integer skipCount;
 
     /** 已导入题目中待补答案的题数 */
