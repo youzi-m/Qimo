@@ -13,4 +13,20 @@
              #{createTime}, #{updateTime})
     </insert>
 
+    <!-- 按 id 查题库；归属校验放 Service，便于区分「不存在」与「无权」 -->
+    <select id="selectById" resultType="com.qimo.pojo.entity.Library">
+        select id, user_id, title, question_type, question_count, create_time, update_time
+        from library
+        where id = #{libraryId}
+    </select>
+
+    <!-- 按创建时间倒序分页；id 作为第二排序键保证同毫秒创建时顺序稳定 -->
+    <select id="selectPageByUser" resultType="com.qimo.pojo.entity.Library">
+        select id, user_id, title, question_type, question_count, create_time, update_time
+        from library
+        where user_id = #{userId}
+        order by create_time desc, id desc
+        limit #{offset}, #{size}
+    </select>
+
 </mapper>

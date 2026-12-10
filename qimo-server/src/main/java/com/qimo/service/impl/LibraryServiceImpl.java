@@ -1,0 +1,163 @@
+package com.qimo.service.impl;
+
+import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.context.UserContext;
+import com.qimo.common.exception.BaseException;
+import com.qimo.common.result.PageResult;
+import com.qimo.json.OptionJson;
+import com.qimo.mapper.LibraryMapper;
+import com.qimo.mapper.QuestionMapper;
+import com.qimo.pojo.entity.Library;
+import com.qimo.pojo.entity.Question;
+import com.qimo.pojo.vo.LibraryDetailVO;
+import com.qimo.pojo.vo.LibraryVO;
+import com.qimo.pojo.vo.QuestionVO;
+import com.qimo.service.LibraryService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 题库业务实现。 */
+@Slf4j
+@Service
+public class LibraryServiceImpl implements LibraryService {
+
+    /** 每页题数默认值与上限，与接口契约一致 */
+    private static final int DEFAULT_PAGE_SIZE = 100;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    /** 题库列表每页条数默认值与上限，与接口契约一致 */
+    private static final int DEFAULT_LIST_SIZE = 10;
+    private static final int MAX_LIST_SIZE = 50;
+
+    @Autowired
+    private LibraryMapper libraryMapper;
+
+    @Autowired
+    private QuestionMapper questionMapper;
+
+    @Override
+    public LibraryDetailVO getLibraryDetail(Long libraryId, Integer page, Integer size) {
+        // 1. 先查存在性，再判归属，两者错误码不同
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        if (!library.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 分页参数静默修正：越界不算用户错误
+        int currentPage = (page == null || page < 1) ? 1 : page;
+        int pageSize = (size == null || size < 1) ? DEFAULT_PAGE_SIZE
+                : Math.min(size, MAX_PAGE_SIZE);
+
+        // 3. 一次查询拿到总数与有答案数；count(*) 是 BIGINT，必须经 Number 取值
+        Map<String, Object> stat = questionMapper.countAnswerStat(libraryId);
+        int total = number(stat, "total");
+        int withAnswer = number(stat, "withAnswer");
+
+        // 4. 题目按 seq 升序分页
+        List<Question> questions = questionMapper.selectPageByLibrary(
+                libraryId, (currentPage - 1) * pageSize, pageSize);
+
+        // 5. 组装题目列表，选项 JSON 解析失败时返回空列表
+        List<QuestionVO> items = new ArrayList<>(questions.size());
+        for (Question question : questions) {
+            items.add(QuestionVO.builder()
+                    .id(question.getId())
+                    .seq(question.getSeq())
+                    .stem(question.getStem())
+                    .options(OptionJson.parse(question.getOptions()))
+                    .answer(question.getAnswer())
+                    .fixed(question.getAnswerEditTime() != null)
+                    .build());
+        }
+
+        // 6. total 以实时统计为准，顺带核对冗余字段是否漏同步
+        if (library.getQuestionCount() != null && library.getQuestionCount() != total) {
+            log.warn("题库题目数冗余字段不一致，libraryId={}，question_count={}，实际={}",
+                    libraryId, library.getQuestionCount(), total);
+        }
+
+        return LibraryDetailVO.builder()
+                .id(library.getId())
+                .title(library.getTitle())
+                .total(total)
+                .withAnswer(withAnswer)
+                .withoutAnswer(total - withAnswer)
+                .page(currentPage)
+                .size(pageSize)
+                .questions(items)
+                .build();
+    }
+
+    @Override
+    public PageResult<LibraryVO> listLibraries(Integer page, Integer size) {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BaseException(CodeEnum.UNAUTHORIZED);
+        }
+
+        // 1. 分页参数静默修正，越界不算用户错误
+        int currentPage = (page == null || page < 1) ? 1 : page;
+        int pageSize = (size == null || size < 1) ? DEFAULT_LIST_SIZE
+                : Math.min(size, MAX_LIST_SIZE);
+
+        // 2. 先查总数，为 0 时直接返回，省掉后面两次查询
+        long total = libraryMapper.countByUserId(userId);
+        if (total == 0) {
+            return PageResult.of(0L, List.of());
+        }
+
+        // 3. 当前页题库，按创建时间倒序
+        List<Library> libraries = libraryMapper.selectPageByUser(
+                userId, (currentPage - 1) * pageSize, pageSize);
+
+        // 4. 一次查询拿回本页所有题库的答案统计，避免 N+1
+        Map<Long, Map<String, Object>> stats = new HashMap<>();
+        if (!libraries.isEmpty()) {
+            List<Long> ids = new ArrayList<>(libraries.size());
+            for (Library library : libraries) {
+                ids.add(library.getId());
+            }
+            for (Map<String, Object> row : questionMapper.countAnswerStatByLibraries(ids)) {
+                stats.put(((Number) row.get("libraryId")).longValue(), row);
+            }
+        }
+
+        // 5. 组装卡片
+        List<LibraryVO> items = new ArrayList<>(libraries.size());
+        for (Library library : libraries) {
+            Map<String, Object> stat = stats.get(library.getId());
+            int questionCount = number(stat, "total");
+            int withAnswer = number(stat, "withAnswer");
+
+            items.add(LibraryVO.builder()
+                    .id(library.getId())
+                    .title(library.getTitle())
+                    .questionType(library.getQuestionType())
+                    .createTime(library.getCreateTime())
+                    .questionCount(questionCount)
+                    .withAnswerCount(withAnswer)
+                    .withoutAnswerCount(questionCount - withAnswer)
+                    .build());
+        }
+
+        return PageResult.of(total, items);
+    }
+
+    /** 从 Map 结果中取整数值；count(*) 返回 BIGINT，必须经 Number 中转。 */
+    private int number(Map<String, Object> row, String column) {
+        if (row == null) {
+            return 0;
+        }
+        Object value = row.get(column);
+        return value instanceof Number number ? number.intValue() : 0;
+    }
+}

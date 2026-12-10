@@ -5,6 +5,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
+
 /** 题库相关的数据访问。 */
 @Mapper
 public interface LibraryMapper {
@@ -15,4 +17,12 @@ public interface LibraryMapper {
 
     /** 新建题库，插入后把自增主键回填到 id。SQL 见 LibraryMapper.xml */
     int insertLibrary(Library library);
+
+    /** 按 id 查询题库，不限归属，归属由 Service 校验。SQL 见 LibraryMapper.xml */
+    Library selectById(@Param("libraryId") Long libraryId);
+
+    /** 按创建时间倒序分页查询某用户的题库。SQL 见 LibraryMapper.xml */
+    List<Library> selectPageByUser(@Param("userId") Long userId,
+                                   @Param("offset") int offset,
+                                   @Param("size") int size);
 }

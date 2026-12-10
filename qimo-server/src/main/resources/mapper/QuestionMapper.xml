@@ -15,4 +15,34 @@
         </foreach>
     </insert>
 
+    <!-- COUNT(answer) 自动跳过 NULL，一条 SQL 同时得到总数与有答案数 -->
+    <select id="countAnswerStat" resultType="java.util.Map">
+        select count(*)      as total,
+               count(answer) as withAnswer
+        from question
+        where library_id = #{libraryId}
+    </select>
+
+    <!-- 按题库分组统计；只查当前页的题库，避免全表扫 -->
+    <select id="countAnswerStatByLibraries" resultType="java.util.Map">
+        select library_id   as libraryId,
+               count(*)     as total,
+               count(answer) as withAnswer
+        from question
+        where library_id in
+        <foreach collection="libraryIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        group by library_id
+    </select>
+
+    <!-- 按 seq 升序分页；seq 允许跳号，排序依据仍是 seq -->
+    <select id="selectPageByLibrary" resultType="com.qimo.pojo.entity.Question">
+        select id, library_id, seq, type, stem, options, answer, answer_edit_time
+        from question
+        where library_id = #{libraryId}
+        order by seq asc
+        limit #{offset}, #{size}
+    </select>
+
 </mapper>

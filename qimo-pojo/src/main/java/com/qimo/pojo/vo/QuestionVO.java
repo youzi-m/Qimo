@@ -34,4 +34,7 @@ public class QuestionVO implements Serializable {
 
     /** 正确答案，待补答案时为 null */
     private String answer;
+
+    /** 是否修正过答案，answer_edit_time 非空即为 true */
+    private Boolean fixed;
 }
