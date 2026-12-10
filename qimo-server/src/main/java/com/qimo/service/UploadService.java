@@ -1,5 +1,6 @@
 package com.qimo.service;
 
+import com.qimo.pojo.vo.TaskStatusVO;
 import com.qimo.pojo.vo.UploadVO;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,4 +15,12 @@ public interface UploadService {
      * @return 任务 ID 或已有题库 ID
      */
     UploadVO upload(MultipartFile file, String questionType);
+
+    /**
+     * 查询导入任务状态。
+     *
+     * @param taskId 任务 id
+     * @return 任务状态与解析结果
+     */
+    TaskStatusVO getTaskStatus(Long taskId);
 }

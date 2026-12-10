@@ -8,9 +8,10 @@ import com.qimo.mapper.LibraryMapper;
 import com.qimo.parser.DocxParserRegistry;
 import com.qimo.pojo.entity.ImportTask;
 import com.qimo.pojo.enums.TaskStatusEnum;
+import com.qimo.pojo.vo.TaskStatusVO;
 import com.qimo.pojo.vo.UploadVO;
 import com.qimo.service.UploadService;
-import com.qimo.support.ImportTaskDispatcher;
+import com.qimo.parser.ImportTaskDispatcher;
 import com.qimo.support.OssStorage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /** 文档上传业务实现。 */
@@ -81,7 +81,7 @@ public class UploadServiceImpl implements UploadService {
         //拿到原始文件名
         String fileName = validateUpload(file, questionType);
 
-        // 2. 算文件指纹，命中 24 小时复用时直接返回题库
+        // 2. 算文件指纹，命中复用时直接返回题库
         String fileHash = calculateFileHash(file);
         Long libraryId = importTaskMapper.selectReusableLibraryId(userId, fileHash, questionType);
         if (libraryId != null) {
@@ -248,5 +248,44 @@ public class UploadServiceImpl implements UploadService {
             log.error("查询或写入导入任务失败，fileKey={}", task.getFileKey(), ex);
             throw new BaseException(CodeEnum.SYSTEM_ERROR);
         }
+    }
+
+    /** 查询导入任务状态；只允许查本人任务。 */
+    @Override
+    public TaskStatusVO getTaskStatus(Long taskId) {
+        // 1. 先查存在性，再判归属，两者错误码不同
+        ImportTask task = importTaskMapper.selectAnyStatusById(taskId);
+        if (task == null) {
+            throw new BaseException(CodeEnum.TASK_NOT_FOUND);
+        }
+        if (!task.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 状态转枚举名，不暴露数字
+        TaskStatusEnum status = TaskStatusEnum.of(task.getStatus());
+        if (status == null) {
+            log.error("任务状态非法，taskId={}，status={}", taskId, task.getStatus());
+            throw new BaseException(CodeEnum.SYSTEM_ERROR);
+        }
+
+        TaskStatusVO vo = TaskStatusVO.builder()
+                .status(status.name())
+                .libraryId(task.getLibraryId())
+                .build();
+
+        // 3. 三个计数只在终态有值：SUCCESS 真实值，FAILED 补 0，进行中留 null
+        if (status == TaskStatusEnum.SUCCESS) {
+            vo.setImportedCount(task.getImportedCount());
+            vo.setSkipCount(task.getSkipCount());
+            vo.setPendingAnswerCount(task.getPendingAnswerCount());
+        } else if (status == TaskStatusEnum.FAILED) {
+            vo.setImportedCount(0);
+            vo.setSkipCount(0);
+            vo.setPendingAnswerCount(0);
+            vo.setErrorCode(task.getErrorCode());
+            vo.setErrorMsg(task.getErrorMsg());
+        }
+        return vo;
     }
 }

@@ -2,6 +2,7 @@ package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;
+import com.qimo.json.OptionJson;
 import com.qimo.mapper.ImportTaskMapper;
 import com.qimo.mapper.LibraryMapper;
 import com.qimo.mapper.QuestionMapper;
@@ -12,7 +13,6 @@ import com.qimo.pojo.dto.QuestionCandidateDTO;
 import com.qimo.pojo.entity.ImportTask;
 import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.entity.Question;
-import com.qimo.pojo.support.OptionJson;
 import com.qimo.service.ImportTaskWorker;
 import com.qimo.support.OssStorage;
 import lombok.extern.slf4j.Slf4j;

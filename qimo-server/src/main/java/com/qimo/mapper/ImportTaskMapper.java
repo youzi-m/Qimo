@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.util.List;
+
 /** 导入任务相关的数据访问。 */
 @Mapper
 public interface ImportTaskMapper {
@@ -34,6 +36,9 @@ public interface ImportTaskMapper {
     @Select("select * from import_task where id = #{taskId} and status = 1")
     ImportTask selectById(Long taskId);
 
+    /** 按 id 查询任务，不限状态，供状态查询接口使用。SQL 见 ImportTaskMapper.xml */
+    ImportTask selectAnyStatusById(@Param("taskId") Long taskId);
+
     /** 更新任务状态为失败。SQL 见 ImportTaskMapper.xml */
     int updateStatusToFailed(@Param("taskId") Long taskId,
                              @Param("errorCode") String errorCode,
@@ -45,4 +50,16 @@ public interface ImportTaskMapper {
                               @Param("importedCount") int importedCount,
                               @Param("skipCount") int skipCount,
                               @Param("pendingAnswerCount") int pendingAnswerCount);
+
+    /** 把所有 RUNNING 任务置为失败，用于启动补偿。返回受影响行数。 */
+    @Update("update import_task set status = 3, finish_time = now(), " +
+            "error_code = #{errorCode}, error_msg = #{errorMsg} " +
+            "where status = 1")
+    int failRunningTasks(@Param("errorCode") String errorCode,
+                         @Param("errorMsg") String errorMsg);
+
+    /** 按提交时间升序取出待处理任务 id，用于补投。 */
+    @Select("select id from import_task where status = 0 " +
+            "order by create_time asc, id asc limit #{limit}")
+    List<Long> selectPendingIds(@Param("limit") int limit);
 }

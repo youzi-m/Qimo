@@ -24,13 +24,13 @@ public class TaskStatusVO implements Serializable {
     /** 产出的题库 id，SUCCESS 时有值 */
     private Long libraryId;
 
-    /** 成功导入的题数，SUCCESS 时有值 */
+    /** 成功导入的题数。SUCCESS 为真实值，FAILED 为 0，PENDING / RUNNING 为 null */
     private Integer importedCount;
 
-    /** 结构不合格而跳过的题数，SUCCESS 时有值 */
+    /** 因题型与本次不符被过滤的题块数。SUCCESS 为真实值，FAILED 为 0，PENDING / RUNNING 为 null */
     private Integer skipCount;
 
-    /** 已导入题目中待补答案的题数，SUCCESS 时有值 */
+    /** 已导入题目中待补答案的题数。SUCCESS 为真实值，FAILED 为 0，PENDING / RUNNING 为 null */
     private Integer pendingAnswerCount;
 
     /** 失败码，FAILED 时有值 */

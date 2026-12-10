@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @SpringBootApplication
 @MapperScan("com.qimo.mapper")
+@EnableScheduling
 public class QimoApplication {
 
     public static void main(String[] args) {

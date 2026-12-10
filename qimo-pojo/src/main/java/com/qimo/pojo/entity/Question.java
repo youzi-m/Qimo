@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * 题目表。
  * <p>{@code answer} 为 null 表示「待补答案」：可正常刷但不判分。
  * <p>{@code options} 在库中为 JSON，格式 {@code [{"key":"A","text":"..."}]}；
- * 实体层按字符串映射，序列化在 Service 层完成，避免引入额外的 TypeHandler 依赖。
+ * 实体层按字符串映射，写入由 {@code com.qimo.json.OptionJson} 完成，不引入 TypeHandler。
  */
 @Data
 @Builder

@@ -1,4 +1,4 @@
-package com.qimo.pojo.support;
+package com.qimo.json;
 
 import com.qimo.pojo.vo.OptionVO;
 
