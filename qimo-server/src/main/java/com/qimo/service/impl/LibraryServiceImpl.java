@@ -41,6 +41,9 @@ public class LibraryServiceImpl implements LibraryService {
     @Autowired
     private QuestionMapper questionMapper;
 
+    /**
+     * 获取题库题目详情
+     */
     @Override
     public LibraryDetailVO getLibraryDetail(Long libraryId, Integer page, Integer size) {
         // 1. 先查存在性，再判归属，两者错误码不同
@@ -57,10 +60,13 @@ public class LibraryServiceImpl implements LibraryService {
         int pageSize = (size == null || size < 1) ? DEFAULT_PAGE_SIZE
                 : Math.min(size, MAX_PAGE_SIZE);
 
-        // 3. 一次查询拿到总数与有答案数；count(*) 是 BIGINT，必须经 Number 取值
-        Map<String, Object> stat = questionMapper.countAnswerStat(libraryId);
-        int total = number(stat, "total");
-        int withAnswer = number(stat, "withAnswer");
+        // 3. 与列表共用同一条统计 SQL，传单个 id；count(*) 是 BIGINT，必须经 Number 取值
+        List<Map<String, Object>> stats =
+                questionMapper.countAnswerStatByLibraries(List.of(libraryId));
+        // group by 在题库没有题目时不返回行，用空 Map 兜底，number() 取不到值自然得 0
+        Map<String, Object> key = stats.isEmpty() ? Map.of() : stats.get(0);
+        int total = number(key, "total");
+        int withAnswer = number(key, "withAnswer");
 
         // 4. 题目按 seq 升序分页
         List<Question> questions = questionMapper.selectPageByLibrary(
@@ -97,6 +103,9 @@ public class LibraryServiceImpl implements LibraryService {
                 .build();
     }
 
+    /**
+     * 获取题库列表
+     */
     @Override
     public PageResult<LibraryVO> listLibraries(Integer page, Integer size) {
         Long userId = UserContext.getUserId();
@@ -134,9 +143,9 @@ public class LibraryServiceImpl implements LibraryService {
         // 5. 组装卡片
         List<LibraryVO> items = new ArrayList<>(libraries.size());
         for (Library library : libraries) {
-            Map<String, Object> stat = stats.get(library.getId());
-            int questionCount = number(stat, "total");
-            int withAnswer = number(stat, "withAnswer");
+            Map<String, Object> key = stats.get(library.getId());
+            int questionCount = number(key, "total");
+            int withAnswer = number(key, "withAnswer");
 
             items.add(LibraryVO.builder()
                     .id(library.getId())
@@ -153,11 +162,11 @@ public class LibraryServiceImpl implements LibraryService {
     }
 
     /** 从 Map 结果中取整数值；count(*) 返回 BIGINT，必须经 Number 中转。 */
-    private int number(Map<String, Object> row, String column) {
-        if (row == null) {
+    private int number(Map<String, Object> key, String column) {
+        if (key == null) {
             return 0;
         }
-        Object value = row.get(column);
+        Object value = key.get(column);
         return value instanceof Number number ? number.intValue() : 0;
     }
 }

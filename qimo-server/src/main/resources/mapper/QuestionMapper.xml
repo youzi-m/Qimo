@@ -15,15 +15,8 @@
         </foreach>
     </insert>
 
-    <!-- COUNT(answer) 自动跳过 NULL，一条 SQL 同时得到总数与有答案数 -->
-    <select id="countAnswerStat" resultType="java.util.Map">
-        select count(*)      as total,
-               count(answer) as withAnswer
-        from question
-        where library_id = #{libraryId}
-    </select>
-
-    <!-- 按题库分组统计；只查当前页的题库，避免全表扫 -->
+    <!-- 按题库分组统计；详情传一个 id，列表传当前页的 id，共用这一条 -->
+    <!-- COUNT(answer) 自动跳过 NULL，同时得到总数与有答案数 -->
     <select id="countAnswerStatByLibraries" resultType="java.util.Map">
         select library_id   as libraryId,
                count(*)     as total,

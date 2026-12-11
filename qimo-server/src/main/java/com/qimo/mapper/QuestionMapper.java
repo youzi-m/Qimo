@@ -14,10 +14,11 @@ public interface QuestionMapper {
     /** 批量写入同一题库的题目。SQL 见 QuestionMapper.xml */
     int insertBatch(@Param("questions") List<Question> questions);
 
-    /** 统计题库的题目总数与有答案题数，一条 SQL 拿两个数。SQL 见 QuestionMapper.xml */
-    Map<String, Object> countAnswerStat(@Param("libraryId") Long libraryId);
-
-    /** 批量统计多个题库的答案数，一次查询避免 N+1。SQL 见 QuestionMapper.xml */
+    /**
+     * 批量统计题库的题目总数与有答案题数，一次查询避免 N+1。
+     * <p>详情传单个 id，列表传当前页的 id，两者共用同一条 SQL。
+     * <p>返回的每一行含 libraryId / total / withAnswer 三个键。
+     */
     List<Map<String, Object>> countAnswerStatByLibraries(@Param("libraryIds") List<Long> libraryIds);
 
     /** 按题号升序分页取题，不查 analysis。SQL 见 QuestionMapper.xml */
