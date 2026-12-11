@@ -31,4 +31,9 @@ public interface QuestionMapper {
 
     /** 删除题目本身。SQL 见 QuestionMapper.xml */
     int deleteById(@Param("questionId") Long questionId);
+
+    /** 更新标准答案与修正时间，题干与选项不可改。SQL 见 QuestionMapper.xml */
+    int updateAnswer(@Param("questionId") Long questionId,
+                     @Param("answer") String answer,
+                     @Param("editTime") java.time.LocalDateTime editTime);
 }

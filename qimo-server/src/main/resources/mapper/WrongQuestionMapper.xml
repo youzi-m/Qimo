@@ -8,4 +8,22 @@
         delete from wrong_question where question_id = #{questionId}
     </delete>
 
+    <!-- 按用户与题目精确删除，用于答对后移出错题库 -->
+    <delete id="deleteByUserAndQuestion">
+        delete from wrong_question
+        where user_id = #{userId} and question_id = #{questionId}
+    </delete>
+
+    <!-- 依赖 MySQL 的 on duplicate key update；换库时需改写为对应方言 -->
+    <insert id="upsert" parameterType="com.qimo.pojo.entity.WrongQuestion">
+        insert into wrong_question
+            (user_id, library_id, question_id, last_answer, last_wrong_time, create_time)
+        values
+            (#{userId}, #{libraryId}, #{questionId}, #{lastAnswer},
+             #{lastWrongTime}, #{createTime})
+        on duplicate key update
+            last_answer = values(last_answer),
+            last_wrong_time = values(last_wrong_time)
+    </insert>
+
 </mapper>

@@ -10,4 +10,13 @@ public interface QuestionService {
      * @param questionId 题目 id
      */
     void deleteQuestion(Long questionId);
+
+    /**
+     * 修正标准答案，并重算该题的全部历史作答记录。
+     * <p>只允许改答案，不改题干与选项；修正后同步错题库状态。
+     *
+     * @param questionId 题目 id
+     * @param newAnswer  修正后的答案，格式同入库约定
+     */
+    void fixAnswer(Long questionId, String newAnswer);
 }

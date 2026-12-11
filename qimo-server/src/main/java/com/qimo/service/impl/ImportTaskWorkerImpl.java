@@ -1,6 +1,7 @@
 package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.util.AnswerUtil;
 import com.qimo.common.exception.BaseException;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.ImportTaskMapper;
@@ -26,7 +27,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.TreeSet;
 
 @Slf4j
 @Service
@@ -122,7 +122,7 @@ public class ImportTaskWorkerImpl implements ImportTaskWorker {
             int pendingAnswerCount = 0;
             int seq = 0;
             for (QuestionCandidateDTO candidate : candidates) {
-                String answer = normalizeAnswer(candidate.getRawAnswer());
+                String answer = AnswerUtil.normalize(candidate.getRawAnswer());
                 if (answer == null) {
                     pendingAnswerCount++;
                 }
@@ -168,31 +168,6 @@ public class ImportTaskWorkerImpl implements ImportTaskWorker {
             title = title.substring(0, title.length() - ".docx".length()).strip();
         }
         return title.isBlank() ? "未命名题库" : title;
-    }
-
-    /** 解析器的紧凑答案 "AC" 转成入库约定的 "A,C"（升序、无空格）；空答案保持 null。 */
-    private String normalizeAnswer(String rawAnswer) {
-        if (rawAnswer == null || rawAnswer.isBlank()) {
-            return null;
-        }
-        // 同一答案只能有一种入库形态，否则判分时字符串比较会误判
-        TreeSet<Character> letters = new TreeSet<>();
-        for (char letter : rawAnswer.toUpperCase(Locale.ROOT).toCharArray()) {
-            if (letter >= 'A' && letter <= 'Z') {
-                letters.add(letter);
-            }
-        }
-        if (letters.isEmpty()) {
-            return null;
-        }
-        StringBuilder answer = new StringBuilder();
-        for (char letter : letters) {
-            if (answer.length() > 0) {
-                answer.append(',');
-            }
-            answer.append(letter);
-        }
-        return answer.toString();
     }
 
     /** 事务回滚后单独写失败状态，避免被回滚一起撤销。 */

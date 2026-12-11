@@ -8,4 +8,20 @@
         delete from answer_record where question_id = #{questionId}
     </delete>
 
+    <!-- 按作答时间升序，最后一条即最新一次作答 -->
+    <select id="selectByQuestionId" resultType="com.qimo.pojo.entity.AnswerRecord">
+        select id, session_id, user_id, library_id, question_id,
+               user_answer, correct, create_time, update_time
+        from answer_record
+        where question_id = #{questionId}
+        order by create_time asc, id asc
+    </select>
+
+    <!-- 只改判分与更新时间，用户作答不可变 -->
+    <update id="updateCorrect">
+        update answer_record
+        set correct = #{correct}, update_time = #{updateTime}
+        where id = #{id}
+    </update>
+
 </mapper>

@@ -8,4 +8,14 @@
         delete from question_answer_log where question_id = #{questionId}
     </delete>
 
+    <!-- 每次修正留一条旧值快照 -->
+    <insert id="insert" parameterType="com.qimo.pojo.entity.QuestionAnswerLog"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into question_answer_log
+            (question_id, old_answer, new_answer, operator_id, edit_time, create_time)
+        values
+            (#{questionId}, #{oldAnswer,jdbcType=VARCHAR}, #{newAnswer},
+             #{operatorId}, #{editTime}, #{createTime})
+    </insert>
+
 </mapper>

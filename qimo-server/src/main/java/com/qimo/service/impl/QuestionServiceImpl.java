@@ -3,19 +3,31 @@ package com.qimo.service.impl;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
+import com.qimo.common.util.AnswerUtil;
+import com.qimo.json.OptionJson;
 import com.qimo.mapper.AnswerRecordMapper;
 import com.qimo.mapper.LibraryMapper;
 import com.qimo.mapper.QuestionAnswerLogMapper;
 import com.qimo.mapper.QuestionMapper;
 import com.qimo.mapper.SessionQuestionMapper;
 import com.qimo.mapper.WrongQuestionMapper;
+import com.qimo.pojo.entity.AnswerRecord;
 import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.entity.Question;
+import com.qimo.pojo.entity.QuestionAnswerLog;
+import com.qimo.pojo.entity.WrongQuestion;
+import com.qimo.pojo.vo.OptionVO;
 import com.qimo.service.QuestionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /** 题目业务实现。 */
 @Slf4j
@@ -94,5 +106,100 @@ public class QuestionServiceImpl implements QuestionService {
             // 并发下已被别的请求删掉，抛异常让事务整体回滚
             throw new IllegalStateException("题目删除失败，questionId=" + questionId);
         }
+    }
+
+    /**
+     * 修正标准答案。
+     * <p>方法体全是数据库操作、无外部 IO，事务边界与方法边界一致。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void fixAnswer(Long questionId, String newAnswer) {
+        // 1. 查题目，不存在直接 A0204
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) {
+            throw new BaseException(CodeEnum.QUESTION_NOT_FOUND);
+        }
+
+        // 2. 查所属题库，判归属
+        Library library = libraryMapper.selectById(question.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.QUESTION_NOT_FOUND);
+        }
+        if (!library.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 归一化并校验新答案
+        String answer = AnswerUtil.normalize(newAnswer);
+        if (answer == null) {
+            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+        }
+        if (!withinOptions(question.getOptions(), answer)) {
+            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID, "答案超出本题选项范围");
+        }
+        if (answer.equals(question.getAnswer())) {
+            throw new BaseException(CodeEnum.ANSWER_SAME);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // 4. 留痕：旧值 → 新值
+        questionAnswerLogMapper.insert(QuestionAnswerLog.builder()
+                .questionId(questionId)
+                .oldAnswer(question.getAnswer())
+                .newAnswer(answer)
+                .operatorId(UserContext.getUserId())
+                .editTime(now)
+                .createTime(now)
+                .build());
+
+        // 5. 更新题目答案与修正时间
+        if (questionMapper.updateAnswer(questionId, answer, now) != 1) {
+            throw new IllegalStateException("答案更新失败，questionId=" + questionId);
+        }
+
+        // 6. 重算该题全部历史作答，只写翻转的记录
+        List<AnswerRecord> records = answerRecordMapper.selectByQuestionId(questionId);
+        for (AnswerRecord record : records) {
+            boolean correct = AnswerUtil.judge(record.getUserAnswer(), answer);
+            if (!Objects.equals(record.getCorrect(), correct)) {
+                answerRecordMapper.updateCorrect(record.getId(), correct, now);
+            }
+        }
+
+        // 7. 错题库按最新一次作答结果同步
+        if (!records.isEmpty()) {
+            AnswerRecord latest = records.get(records.size() - 1);
+            if (AnswerUtil.judge(latest.getUserAnswer(), answer)) {
+                wrongQuestionMapper.deleteByUserAndQuestion(latest.getUserId(), questionId);
+            } else {
+                wrongQuestionMapper.upsert(WrongQuestion.builder()
+                        .userId(latest.getUserId())
+                        .libraryId(latest.getLibraryId())
+                        .questionId(questionId)
+                        .lastAnswer(latest.getUserAnswer())
+                        .lastWrongTime(latest.getCreateTime())
+                        .createTime(now)
+                        .build());
+            }
+        }
+
+        log.info("修正答案，questionId={}，{} → {}，重算 {} 条记录",
+                questionId, question.getAnswer(), answer, records.size());
+    }
+
+    /** 判断每个答案字母是否都出现在本题选项里。 */
+    private boolean withinOptions(String optionsJson, String answer) {
+        Set<String> keys = new HashSet<>();
+        for (OptionVO option : OptionJson.parse(optionsJson)) {
+            keys.add(option.getKey());
+        }
+        for (String key : answer.split(",")) {
+            if (!keys.contains(key)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

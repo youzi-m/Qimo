@@ -50,4 +50,13 @@
         delete from question where id = #{questionId}
     </delete>
 
+    <!-- 只更新答案和修正时间，题干与选项不可改 -->
+    <update id="updateAnswer">
+        update question
+        set answer = #{answer},
+            answer_edit_time = #{editTime},
+            update_time = #{editTime}
+        where id = #{questionId}
+    </update>
+
 </mapper>
