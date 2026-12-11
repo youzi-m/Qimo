@@ -25,4 +25,10 @@ public interface QuestionMapper {
     List<Question> selectPageByLibrary(@Param("libraryId") Long libraryId,
                                        @Param("offset") int offset,
                                        @Param("size") int size);
+
+    /** 按 id 查题目，不限归属，归属由 Service 校验。SQL 见 QuestionMapper.xml */
+    Question selectById(@Param("questionId") Long questionId);
+
+    /** 删除题目本身。SQL 见 QuestionMapper.xml */
+    int deleteById(@Param("questionId") Long questionId);
 }

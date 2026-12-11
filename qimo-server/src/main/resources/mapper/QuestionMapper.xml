@@ -38,4 +38,16 @@
         limit #{offset}, #{size}
     </select>
 
+    <!-- 按 id 查题目；归属校验放 Service，便于区分「不存在」与「无权」 -->
+    <select id="selectById" resultType="com.qimo.pojo.entity.Question">
+        select id, library_id, seq, type, stem, options, answer, answer_edit_time
+        from question
+        where id = #{questionId}
+    </select>
+
+    <!-- 删除题目本身；返回 0 说明已被并发删除，调用方应回滚 -->
+    <delete id="deleteById">
+        delete from question where id = #{questionId}
+    </delete>
+
 </mapper>

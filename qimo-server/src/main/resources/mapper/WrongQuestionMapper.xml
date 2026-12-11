@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.WrongQuestionMapper">
+
+    <!-- 按题目删除错题记录，走 uk_user_question 的 question_id 段 -->
+    <delete id="deleteByQuestionId">
+        delete from wrong_question where question_id = #{questionId}
+    </delete>
+
+</mapper>

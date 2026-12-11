@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.AnswerRecordMapper">
+
+    <!-- 按题目删除全部答题记录，走 idx_question -->
+    <delete id="deleteByQuestionId">
+        delete from answer_record where question_id = #{questionId}
+    </delete>
+
+</mapper>

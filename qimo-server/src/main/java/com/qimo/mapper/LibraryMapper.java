@@ -25,4 +25,7 @@ public interface LibraryMapper {
     List<Library> selectPageByUser(@Param("userId") Long userId,
                                    @Param("offset") int offset,
                                    @Param("size") int size);
+
+    /** 题库题目数原子减 1。SQL 见 LibraryMapper.xml */
+    int decrementQuestionCount(@Param("libraryId") Long libraryId);
 }

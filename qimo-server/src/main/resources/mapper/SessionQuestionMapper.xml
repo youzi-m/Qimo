@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.SessionQuestionMapper">
+
+    <!-- 进行中会话里的题不能删；只查 status = 0，已结束会话不阻止删除 -->
+    <select id="countInOngoingSession" resultType="int">
+        select count(*)
+        from session_question sq
+        join quiz_session qs on qs.id = sq.session_id
+        where sq.question_id = #{questionId}
+          and qs.status = 0
+    </select>
+
+    <!-- 按题目删除会话题目顺序，走 idx_question_id -->
+    <delete id="deleteByQuestionId">
+        delete from session_question where question_id = #{questionId}
+    </delete>
+
+</mapper>

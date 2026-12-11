@@ -29,4 +29,12 @@
         limit #{offset}, #{size}
     </select>
 
+    <!-- 原子减 1，避免先查后写在并发删题时丢更新；question_count > 0 兜底防负数 -->
+    <update id="decrementQuestionCount">
+        update library
+        set question_count = question_count - 1,
+            update_time = now()
+        where id = #{libraryId} and question_count &gt; 0
+    </update>
+
 </mapper>
