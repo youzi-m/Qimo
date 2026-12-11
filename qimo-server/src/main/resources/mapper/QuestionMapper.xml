@@ -59,4 +59,14 @@
         where id = #{questionId}
     </update>
 
+    <!-- 查出题库下全部题目 id，供级联清理先删子表 -->
+    <select id="selectIdsByLibrary" resultType="java.lang.Long">
+        select id from question where library_id = #{libraryId}
+    </select>
+
+    <!-- 删除题库下全部题目；调用方保证子表已清理 -->
+    <delete id="deleteByLibrary">
+        delete from question where library_id = #{libraryId}
+    </delete>
+
 </mapper>

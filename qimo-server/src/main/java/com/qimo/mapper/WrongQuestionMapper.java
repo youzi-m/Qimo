@@ -17,4 +17,7 @@ public interface WrongQuestionMapper {
 
     /** 收录或更新错题，唯一键冲突时刷新最近答错信息。SQL 见 WrongQuestionMapper.xml */
     int upsert(WrongQuestion wrongQuestion);
+
+    /** 删除题库下全部错题记录。SQL 见 WrongQuestionMapper.xml */
+    int deleteByLibrary(@Param("libraryId") Long libraryId);
 }

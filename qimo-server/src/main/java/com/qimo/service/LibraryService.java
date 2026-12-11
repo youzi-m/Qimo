@@ -25,4 +25,12 @@ public interface LibraryService {
      * @return 题库总数与当前页卡片
      */
     PageResult<LibraryVO> listLibraries(Integer page, Integer size);
+
+    /**
+     * 删除整个题库，级联清理题目、答题记录、错题、修正日志与会话。
+     * <p>进行中的会话一并删除，不要求先结束刷题；任务记录保留但置空关联。
+     *
+     * @param libraryId 题库 id
+     */
+    void deleteLibrary(Long libraryId);
 }

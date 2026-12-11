@@ -58,6 +58,9 @@ public interface ImportTaskMapper {
     int failRunningTasks(@Param("errorCode") String errorCode,
                          @Param("errorMsg") String errorMsg);
 
+    /** 题库删除后置空任务上的关联，任务记录本身保留。SQL 见 ImportTaskMapper.xml */
+    int clearLibraryId(@Param("libraryId") Long libraryId);
+
     /** 按提交时间升序取出待处理任务 id，用于补投。 */
     @Select("select id from import_task where status = 0 " +
             "order by create_time asc, id asc limit #{limit}")

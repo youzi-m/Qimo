@@ -17,4 +17,13 @@
         delete from session_question where question_id = #{questionId}
     </delete>
 
+    <!-- 删库时按会话 id 批量清理；会话 id 由 quiz_session 表先查出 -->
+    <delete id="deleteBySessionIds">
+        delete from session_question
+        where session_id in
+        <foreach collection="sessionIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
 </mapper>

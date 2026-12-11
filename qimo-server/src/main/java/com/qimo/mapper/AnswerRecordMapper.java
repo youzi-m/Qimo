@@ -21,4 +21,7 @@ public interface AnswerRecordMapper {
     int updateCorrect(@Param("id") Long id,
                       @Param("correct") Boolean correct,
                       @Param("updateTime") LocalDateTime updateTime);
+
+    /** 删除题库下全部答题记录。SQL 见 AnswerRecordMapper.xml */
+    int deleteByLibrary(@Param("libraryId") Long libraryId);
 }

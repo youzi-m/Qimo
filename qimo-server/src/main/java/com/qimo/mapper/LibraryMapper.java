@@ -28,4 +28,7 @@ public interface LibraryMapper {
 
     /** 题库题目数原子减 1。SQL 见 LibraryMapper.xml */
     int decrementQuestionCount(@Param("libraryId") Long libraryId);
+
+    /** 删除题库本身。SQL 见 LibraryMapper.xml */
+    int deleteById(@Param("libraryId") Long libraryId);
 }

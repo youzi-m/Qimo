@@ -26,4 +26,9 @@
             last_wrong_time = values(last_wrong_time)
     </insert>
 
+    <!-- 按题库删除全部错题记录，走 idx_user_lib_time -->
+    <delete id="deleteByLibrary">
+        delete from wrong_question where library_id = #{libraryId}
+    </delete>
+
 </mapper>

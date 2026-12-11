@@ -37,4 +37,9 @@
         where id = #{libraryId} and question_count &gt; 0
     </update>
 
+    <!-- 删除题库本身；调用方保证级联清理已完成 -->
+    <delete id="deleteById">
+        delete from library where id = #{libraryId}
+    </delete>
+
 </mapper>

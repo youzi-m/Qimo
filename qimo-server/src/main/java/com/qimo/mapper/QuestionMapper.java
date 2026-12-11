@@ -36,4 +36,10 @@ public interface QuestionMapper {
     int updateAnswer(@Param("questionId") Long questionId,
                      @Param("answer") String answer,
                      @Param("editTime") java.time.LocalDateTime editTime);
+
+    /** 查出题库下全部题目 id，供级联清理使用。SQL 见 QuestionMapper.xml */
+    List<Long> selectIdsByLibrary(@Param("libraryId") Long libraryId);
+
+    /** 删除题库下全部题目。SQL 见 QuestionMapper.xml */
+    int deleteByLibrary(@Param("libraryId") Long libraryId);
 }

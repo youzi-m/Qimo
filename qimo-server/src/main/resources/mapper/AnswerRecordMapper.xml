@@ -24,4 +24,9 @@
         where id = #{id}
     </update>
 
+    <!-- 按题库删除全部答题记录，走 idx_user_lib -->
+    <delete id="deleteByLibrary">
+        delete from answer_record where library_id = #{libraryId}
+    </delete>
+
 </mapper>

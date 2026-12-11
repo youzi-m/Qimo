@@ -57,4 +57,9 @@
         where id = #{taskId} and status = 1
     </update>
 
+    <!-- 题库删除后置空关联，任务记录永久保留 -->
+    <update id="clearLibraryId">
+        update import_task set library_id = null where library_id = #{libraryId}
+    </update>
+
 </mapper>

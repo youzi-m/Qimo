@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.QuizSessionMapper">
+
+    <!-- 删库前先取出会话 id，用于清理 session_question -->
+    <select id="selectIdsByLibrary" resultType="java.lang.Long">
+        select id from quiz_session where library_id = #{libraryId}
+    </select>
+
+    <!-- 删库时连进行中的会话一起删，契约 §5.4 明确不要求先结束刷题 -->
+    <delete id="deleteByLibrary">
+        delete from quiz_session where library_id = #{libraryId}
+    </delete>
+
+</mapper>
