@@ -26,4 +26,31 @@
         </foreach>
     </delete>
 
+    <!-- 按 position 升序，前端导航依赖这个顺序 -->
+    <select id="selectBySession" resultType="com.qimo.pojo.entity.SessionQuestion">
+        select id, session_id, question_id, position
+        from session_question
+        where session_id = #{sessionId}
+        order by position asc
+    </select>
+
+    <!-- 只删未作答的题，已作答的位置必须保留 -->
+    <delete id="deleteBySessionAndQuestions">
+        delete from session_question
+        where session_id = #{sessionId}
+          and question_id in
+        <foreach collection="questionIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 重排后按新位置批量写回 -->
+    <insert id="insertBatch">
+        insert into session_question (session_id, question_id, position)
+        values
+        <foreach collection="records" item="r" separator=",">
+            (#{r.sessionId}, #{r.questionId}, #{r.position})
+        </foreach>
+    </insert>
+
 </mapper>

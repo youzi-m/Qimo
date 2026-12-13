@@ -13,4 +13,16 @@
         delete from quiz_session where library_id = #{libraryId}
     </delete>
 
+    <!-- 按 id 查会话；状态与归属校验放 Service，便于区分不同错误码 -->
+    <select id="selectById" resultType="com.qimo.pojo.entity.QuizSession">
+        select id, user_id, library_id, status, order_mode, total, finish_time, create_time
+        from quiz_session
+        where id = #{sessionId}
+    </select>
+
+    <!-- 只改出题顺序 -->
+    <update id="updateOrderMode">
+        update quiz_session set order_mode = #{orderMode} where id = #{sessionId}
+    </update>
+
 </mapper>

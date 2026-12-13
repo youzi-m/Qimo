@@ -24,4 +24,7 @@ public interface AnswerRecordMapper {
 
     /** 删除题库下全部答题记录。SQL 见 AnswerRecordMapper.xml */
     int deleteByLibrary(@Param("libraryId") Long libraryId);
+
+    /** 查出会话内已作答的题目 id，用于区分已答/未答。SQL 见 AnswerRecordMapper.xml */
+    List<Long> selectAnsweredQuestionIds(@Param("sessionId") Long sessionId);
 }

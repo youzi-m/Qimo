@@ -69,4 +69,13 @@
         delete from question where library_id = #{libraryId}
     </delete>
 
+    <!-- 只取 id 与 seq，重排顺序模式时排序用，不读题干与选项 -->
+    <select id="selectSeqByIds" resultType="java.util.Map">
+        select id, seq from question
+        where id in
+        <foreach collection="questionIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
 </mapper>

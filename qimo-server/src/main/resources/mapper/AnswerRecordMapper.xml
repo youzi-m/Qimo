@@ -29,4 +29,9 @@
         delete from answer_record where library_id = #{libraryId}
     </delete>
 
+    <!-- 会话内已作答的题目 id；uk_session_question 保证一题一答 -->
+    <select id="selectAnsweredQuestionIds" resultType="java.lang.Long">
+        select question_id from answer_record where session_id = #{sessionId}
+    </select>
+
 </mapper>

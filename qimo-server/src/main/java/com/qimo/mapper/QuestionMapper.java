@@ -42,4 +42,7 @@ public interface QuestionMapper {
 
     /** 删除题库下全部题目。SQL 见 QuestionMapper.xml */
     int deleteByLibrary(@Param("libraryId") Long libraryId);
+
+    /** 批量查题目 id 与 seq，只取两列，避免读 stem/options 大字段。SQL 见 QuestionMapper.xml */
+    List<Map<String, Object>> selectSeqByIds(@Param("questionIds") List<Long> questionIds);
 }
