@@ -105,4 +105,12 @@
         order by sq.position asc
     </select>
 
+    <!-- 结果页：会话内题目无标准答案的题数，不论是否作答 -->
+    <select id="countUnjudgedBySession" resultType="int">
+        select count(*)
+        from session_question sq
+        join question q on q.id = sq.question_id
+        where sq.session_id = #{sessionId} and q.answer is null
+    </select>
+
 </mapper>

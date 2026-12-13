@@ -60,4 +60,16 @@
         where session_id = #{sessionId}
     </select>
 
+    <!-- 结果页：本次会话答对题数 -->
+    <select id="countCorrectBySession" resultType="int">
+        select count(*) from answer_record
+        where session_id = #{sessionId} and correct = 1
+    </select>
+
+    <!-- 结果页：本次会话答错题数 -->
+    <select id="countWrongBySession" resultType="int">
+        select count(*) from answer_record
+        where session_id = #{sessionId} and correct = 0
+    </select>
+
 </mapper>

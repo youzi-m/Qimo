@@ -51,4 +51,11 @@
              #{total}, #{finishTime,jdbcType=TIMESTAMP}, #{createTime})
     </insert>
 
+    <!-- 只把进行中的会话改为已结束；已结束返回 0 行，调用方按幂等处理 -->
+    <update id="finishById">
+        update quiz_session
+        set status = 1, finish_time = #{finishTime}
+        where id = #{sessionId} and status = 0
+    </update>
+
 </mapper>

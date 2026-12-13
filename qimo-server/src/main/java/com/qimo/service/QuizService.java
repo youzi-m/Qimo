@@ -5,6 +5,7 @@ import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
 import com.qimo.pojo.vo.QuizItemsVO;
+import com.qimo.pojo.vo.QuizResultVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 
@@ -75,4 +76,21 @@ public interface QuizService {
      * @return 总题数与题号列表
      */
     QuizItemsVO getSessionItems(Long sessionId);
+
+    /**
+     * 结果页：本次会话的成绩统计。
+     * <p>不校验会话状态，进行中与已结束都能查看。
+     *
+     * @param sessionId 会话 id
+     * @return 结果页数据
+     */
+    QuizResultVO getSessionResult(Long sessionId);
+
+    /**
+     * 结束本次刷题。
+     * <p>幂等：已结束的会话再次调用直接返回成功，不报错。
+     *
+     * @param sessionId 会话 id
+     */
+    void finishSession(Long sessionId);
 }

@@ -26,6 +26,7 @@ import com.qimo.pojo.vo.OrderSwitchVO;
 import com.qimo.pojo.enums.QuestionStateEnum;
 import com.qimo.pojo.vo.QuizItemVO;
 import com.qimo.pojo.vo.QuizItemsVO;
+import com.qimo.pojo.vo.QuizResultVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizQuestionVO;
 import com.qimo.pojo.vo.QuizSessionVO;
@@ -37,6 +38,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -651,6 +653,79 @@ public class QuizServiceImpl implements QuizService {
                 .total(items.size())
                 .items(items)
                 .build();
+    }
+
+
+    /** 结果页统计；不校验会话状态，进行中也能看。 */
+    @Override
+    public QuizResultVO getSessionResult(Long sessionId) {
+        // 1. 查会话并校验归属
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!session.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 查题库，取标题
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+
+        // 3. 四个统计量
+        int total = session.getTotal();
+        int correctCount = answerRecordMapper.countCorrectBySession(sessionId);
+        int wrongCount = answerRecordMapper.countWrongBySession(sessionId);
+        int unjudgedCount = questionMapper.countUnjudgedBySession(sessionId);
+        int redoWrongCount = wrongQuestionMapper.countRedoWrong(userId, sessionId);
+
+        // 4. 正确率：分母剔除待补答案题，未作答按 0 分计
+        int denominator = total - unjudgedCount;
+        int accuracy = denominator <= 0
+                ? 0
+                : (int) Math.round(correctCount * 100.0 / denominator);
+
+        return QuizResultVO.builder()
+                .sessionId(sessionId)
+                .libraryId(library.getId())
+                .libraryTitle(library.getTitle())
+                .total(total)
+                .correctCount(correctCount)
+                .wrongCount(wrongCount)
+                .redoWrongCount(redoWrongCount)
+                .unjudgedCount(unjudgedCount)
+                .accuracy(accuracy)
+                .createTime(session.getCreateTime()
+                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
+                .build();
+    }
+
+
+    /** 结束会话；幂等，已结束也返回成功。 */
+    @Override
+    public void finishSession(Long sessionId) {
+        // 1. 查会话并校验归属
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 已结束直接返回，保证幂等
+        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
+            log.info("会话已结束，跳过，sessionId={}", sessionId);
+            return;
+        }
+
+        // 3. 只改进行中的；并发下改到 0 行也算成功
+        if (quizSessionMapper.finishById(sessionId, LocalDateTime.now()) != 1) {
+            log.info("会话已被并发结束，sessionId={}", sessionId);
+        }
     }
 
     /** 组装作答结果；待补答案的题不返回正确答案。 */

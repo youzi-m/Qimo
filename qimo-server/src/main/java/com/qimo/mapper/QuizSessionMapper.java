@@ -33,4 +33,8 @@ public interface QuizSessionMapper {
 
     /** 新建会话，插入后把自增主键回填到 id。SQL 见 QuizSessionMapper.xml */
     int insert(QuizSession session);
+
+    /** 结束指定会话；只改进行中的，已结束返回 0 行。SQL 见 QuizSessionMapper.xml */
+    int finishById(@Param("sessionId") Long sessionId,
+                   @Param("finishTime") LocalDateTime finishTime);
 }

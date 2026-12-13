@@ -8,6 +8,7 @@ import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
 import com.qimo.pojo.vo.QuizItemsVO;
+import com.qimo.pojo.vo.QuizResultVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
@@ -73,5 +74,18 @@ public class QuizController {
     @GetMapping("/{sessionId}/items")
     public Result<QuizItemsVO> getSessionItems(@PathVariable("sessionId") Long sessionId) {
         return Result.success(quizService.getSessionItems(sessionId));
+    }
+
+    /** 结果页统计。 */
+    @GetMapping("/{sessionId}/result")
+    public Result<QuizResultVO> getSessionResult(@PathVariable("sessionId") Long sessionId) {
+        return Result.success(quizService.getSessionResult(sessionId));
+    }
+
+    /** 结束本次刷题。 */
+    @PostMapping("/{sessionId}/finish")
+    public Result<Void> finishSession(@PathVariable("sessionId") Long sessionId) {
+        quizService.finishSession(sessionId);
+        return Result.success();
     }
 }

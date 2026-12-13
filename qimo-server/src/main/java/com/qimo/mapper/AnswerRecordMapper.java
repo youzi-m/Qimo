@@ -37,4 +37,10 @@ public interface AnswerRecordMapper {
 
     /** 题号面板：查会话内全部作答记录。SQL 见 AnswerRecordMapper.xml */
     List<AnswerRecord> selectBySession(@Param("sessionId") Long sessionId);
+
+    /** 结果页：会话内答对题数。SQL 见 AnswerRecordMapper.xml */
+    int countCorrectBySession(@Param("sessionId") Long sessionId);
+
+    /** 结果页：会话内答错题数。SQL 见 AnswerRecordMapper.xml */
+    int countWrongBySession(@Param("sessionId") Long sessionId);
 }

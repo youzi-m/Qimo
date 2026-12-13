@@ -31,4 +31,14 @@
         delete from wrong_question where library_id = #{libraryId}
     </delete>
 
+    <!-- 结果页：本会话答错且当前仍在错题库；wrong_question 按用户+题目唯一 -->
+    <select id="countRedoWrong" resultType="int">
+        select count(*)
+        from wrong_question wq
+        join answer_record ar on ar.question_id = wq.question_id
+        where wq.user_id = #{userId}
+          and ar.session_id = #{sessionId}
+          and ar.correct = 0
+    </select>
+
 </mapper>

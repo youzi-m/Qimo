@@ -60,4 +60,7 @@ public interface QuestionMapper {
 
     /** 题号面板：查会话内每个位置的题目。SQL 见 QuestionMapper.xml */
     List<Map<String, Object>> selectPositionWithQuestion(@Param("sessionId") Long sessionId);
+
+    /** 结果页：会话内题目无标准答案的题数，不论是否作答。SQL 见 QuestionMapper.xml */
+    int countUnjudgedBySession(@Param("sessionId") Long sessionId);
 }

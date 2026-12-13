@@ -20,4 +20,8 @@ public interface WrongQuestionMapper {
 
     /** 删库时清掉该库全部错题。SQL 见 WrongQuestionMapper.xml */
     int deleteByLibrary(@Param("libraryId") Long libraryId);
+
+    /** 结果页：本会话答错且当前仍在错题库的题数。SQL 见 WrongQuestionMapper.xml */
+    int countRedoWrong(@Param("userId") Long userId,
+                       @Param("sessionId") Long sessionId);
 }
