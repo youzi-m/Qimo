@@ -42,4 +42,15 @@
         where session_id = #{sessionId} and question_id = #{questionId}
     </select>
 
+    <!-- 一次作答一行；correct 可空，显式声明 jdbcType 防止无法推断类型 -->
+    <insert id="insert" parameterType="com.qimo.pojo.entity.AnswerRecord"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into answer_record
+            (session_id, user_id, library_id, question_id,
+             user_answer, correct, create_time, update_time)
+        values
+            (#{sessionId}, #{userId}, #{libraryId}, #{questionId},
+             #{userAnswer}, #{correct,jdbcType=BOOLEAN}, #{createTime}, #{updateTime})
+    </insert>
+
 </mapper>

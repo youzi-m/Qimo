@@ -2,8 +2,10 @@ package com.qimo.controller;
 
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.QuizStartDTO;
+import com.qimo.pojo.dto.SubmitAnswerDTO;
 import com.qimo.pojo.dto.SwitchOrderDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
+import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
@@ -48,5 +50,12 @@ public class QuizController {
     @GetMapping("/{sessionId}")
     public Result<QuizSessionVO> getSessionDetail(@PathVariable("sessionId") Long sessionId) {
         return Result.success(quizService.getSessionDetail(sessionId));
+    }
+
+    /** 提交作答。 */
+    @PostMapping("/{sessionId}/answers")
+    public Result<AnswerResultVO> submitAnswer(@PathVariable("sessionId") Long sessionId,
+                                               @RequestBody @Valid SubmitAnswerDTO dto) {
+        return Result.success(quizService.submitAnswer(sessionId, dto));
     }
 }

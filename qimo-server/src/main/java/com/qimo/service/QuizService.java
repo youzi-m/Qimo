@@ -1,6 +1,8 @@
 package com.qimo.service;
 
+import com.qimo.pojo.dto.SubmitAnswerDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
+import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 
@@ -42,4 +44,14 @@ public interface QuizService {
      * @return 会话状态与当前题目
      */
     QuizSessionVO getSessionDetail(Long sessionId);
+
+    /**
+     * 提交一道题的作答，服务端判分并落库。
+     * <p>重复提交同一题返回首次结果，不产生新记录。
+     *
+     * @param sessionId 会话 id
+     * @param dto       题目 id 与用户作答
+     * @return 判分结果
+     */
+    AnswerResultVO submitAnswer(Long sessionId, SubmitAnswerDTO dto);
 }

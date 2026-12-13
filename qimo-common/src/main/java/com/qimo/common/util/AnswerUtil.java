@@ -2,11 +2,23 @@ package com.qimo.common.util;
 
 import java.util.Locale;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /** 答案归一化与判分。 */
 public final class AnswerUtil {
 
+    /** 只允许字母、半角/全角逗号、顿号、空格；出现其他字符说明传了脏数据。 */
+    private static final Pattern LEGAL_ANSWER = Pattern.compile("[A-Za-z,，、\\s]*");
+
     private AnswerUtil() {
+    }
+
+    /**
+     * 判断原始答案是否只含合法字符。
+     * <p>提交作答前调用：前端传的答案应当干净，混入其他字符说明有 bug，直接报 A0404。
+     */
+    public static boolean isLegal(String rawAnswer) {
+        return rawAnswer != null && LEGAL_ANSWER.matcher(rawAnswer).matches();
     }
 
     /**

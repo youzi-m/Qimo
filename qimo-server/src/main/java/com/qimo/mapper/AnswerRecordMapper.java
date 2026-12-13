@@ -31,4 +31,7 @@ public interface AnswerRecordMapper {
     /** 查某题在本会话的作答，一题一答最多一行。SQL 见 AnswerRecordMapper.xml */
     AnswerRecord selectBySessionAndQuestion(@Param("sessionId") Long sessionId,
                                             @Param("questionId") Long questionId);
+
+    /** 写入一条答题记录，插入后回填自增主键。SQL 见 AnswerRecordMapper.xml */
+    int insert(AnswerRecord record);
 }

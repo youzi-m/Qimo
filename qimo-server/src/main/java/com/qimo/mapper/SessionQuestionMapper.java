@@ -31,4 +31,8 @@ public interface SessionQuestionMapper {
 
     /** 第一道未作答的 position，全答完返回 null。SQL 见 SessionQuestionMapper.xml */
     Integer selectFirstUnansweredPosition(@Param("sessionId") Long sessionId);
+
+    /** 校验题目是否属于该会话，返回记录或 null。SQL 见 SessionQuestionMapper.xml */
+    SessionQuestion selectBySessionAndQuestion(@Param("sessionId") Long sessionId,
+                                               @Param("questionId") Long questionId);
 }

@@ -65,4 +65,11 @@
           )
     </select>
 
+    <!-- 校验题目属于会话；唯一键保证最多一行 -->
+    <select id="selectBySessionAndQuestion" resultType="com.qimo.pojo.entity.SessionQuestion">
+        select id, session_id, question_id, position
+        from session_question
+        where session_id = #{sessionId} and question_id = #{questionId}
+    </select>
+
 </mapper>

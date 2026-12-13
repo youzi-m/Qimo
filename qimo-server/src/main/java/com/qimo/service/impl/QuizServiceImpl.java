@@ -1,6 +1,7 @@
 package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.util.AnswerUtil;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
 import com.qimo.json.OptionJson;
@@ -9,20 +10,25 @@ import com.qimo.mapper.LibraryMapper;
 import com.qimo.mapper.QuestionMapper;
 import com.qimo.mapper.QuizSessionMapper;
 import com.qimo.mapper.SessionQuestionMapper;
+import com.qimo.mapper.WrongQuestionMapper;
+import com.qimo.pojo.dto.SubmitAnswerDTO;
 import com.qimo.pojo.entity.AnswerRecord;
 import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.entity.Question;
 import com.qimo.pojo.entity.QuizSession;
 import com.qimo.pojo.entity.SessionQuestion;
+import com.qimo.pojo.entity.WrongQuestion;
 import com.qimo.pojo.enums.OrderModeEnum;
 import com.qimo.pojo.enums.SessionStatusEnum;
 import com.qimo.pojo.vo.ActiveSessionVO;
+import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
 import com.qimo.pojo.vo.QuizQuestionVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +61,9 @@ public class QuizServiceImpl implements QuizService {
 
     @Autowired
     private LibraryMapper libraryMapper;
+
+    @Autowired
+    private WrongQuestionMapper wrongQuestionMapper;
 
     /**
      * 切换出题顺序。
@@ -451,5 +460,119 @@ public class QuizServiceImpl implements QuizService {
 
         // 6. 复用 6.2 的组装方法；resumed 传 null 表示没有创建语义
         return buildSessionVO(session, library, position, null);
+    }
+
+    /**
+     * 提交作答。
+     * <p>答错不是错误：一律正常返回，对错看 correct。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AnswerResultVO submitAnswer(Long sessionId, SubmitAnswerDTO submitAnswer) {
+        // 1. 查会话并校验
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        //拿到当前用户id
+        Long userId = UserContext.getUserId();
+        if (!session.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
+            throw new BaseException(CodeEnum.SESSION_FINISHED);
+        }
+
+        // 2. 校验题目属于本次会话
+        Long questionId = submitAnswer.getQuestionId();
+        if (sessionQuestionMapper.selectBySessionAndQuestion(sessionId, questionId) == null) {
+            throw new BaseException(CodeEnum.QUESTION_NOT_IN_SESSION);
+        }
+
+        // 3. 答案只允许字母与分隔符，出现其他字符说明传了脏数据
+        if (!AnswerUtil.isLegal(submitAnswer.getUserAnswer())) {
+            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+        }
+        String userAnswer = AnswerUtil.normalize(submitAnswer.getUserAnswer());
+        if (userAnswer == null) {
+            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+        }
+
+        // 4. 已作答过则直接返回首次结果，不产生新记录
+        AnswerRecord existing = answerRecordMapper.selectBySessionAndQuestion(sessionId, questionId);
+        if (existing != null) {
+            return buildAnswerResult(existing, loadQuestion(questionId));
+        }
+
+        // 5. 查题目拿标准答案
+        Question question = loadQuestion(questionId);
+
+        // 6. 判分：待补答案的题不判分
+        boolean judgeable = question.getAnswer() != null;
+        Boolean correct = judgeable
+                ? AnswerUtil.judge(userAnswer, question.getAnswer())
+                : null;
+
+        // 7. 落答题记录；并发重复提交时返回首次结果
+        LocalDateTime now = LocalDateTime.now();
+        AnswerRecord record = AnswerRecord.builder()
+                .sessionId(sessionId)
+                .userId(userId)
+                .libraryId(session.getLibraryId())
+                .questionId(questionId)
+                .userAnswer(userAnswer)
+                .correct(correct)
+                .createTime(now)
+                .updateTime(now)
+                .build();
+        try {
+            if (answerRecordMapper.insert(record) != 1) {
+                throw new IllegalStateException("答题记录写入失败，questionId=" + questionId);
+            }
+        } catch (DuplicateKeyException ex) {
+            // 并发下已被另一请求写入，返回首次结果，不重复计分
+            AnswerRecord first = answerRecordMapper.selectBySessionAndQuestion(
+                    sessionId, questionId);
+            if (first == null) {
+                throw ex;
+            }
+            return buildAnswerResult(first, question);
+        }
+
+        // 8. 同步错题库：判对移出，判错收录；未判分两者都不动
+        if (Boolean.TRUE.equals(correct)) {
+            wrongQuestionMapper.deleteByUserAndQuestion(userId, questionId);
+        } else if (Boolean.FALSE.equals(correct)) {
+            wrongQuestionMapper.upsert(WrongQuestion.builder()
+                    .userId(userId)
+                    .libraryId(session.getLibraryId())
+                    .questionId(questionId)
+                    .lastAnswer(userAnswer)
+                    .lastWrongTime(now)
+                    .createTime(now)
+                    .build());
+        }
+
+        return buildAnswerResult(record, question);
+    }
+
+    /** 按 题目id 查题目，查不到说明数据异常。 */
+    private Question loadQuestion(Long questionId) {
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) {
+            throw new BaseException(CodeEnum.DATA_INCONSISTENT);
+        }
+        return question;
+    }
+
+    /** 组装作答结果；待补答案的题不返回正确答案。 */
+    private AnswerResultVO buildAnswerResult(AnswerRecord record, Question question) {
+        boolean judgeable = question.getAnswer() != null;
+        return AnswerResultVO.builder()
+                .judgeable(judgeable)
+                .correct(record.getCorrect())
+                .userAnswer(record.getUserAnswer())
+                .standardAnswer(judgeable ? question.getAnswer() : null)
+                .build();
     }
 }
