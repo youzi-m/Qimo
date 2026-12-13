@@ -299,7 +299,7 @@ public class QuizServiceImpl implements QuizService {
 
     /** 组装返回：会话摘要 + 指定位置的题目。 */
     private QuizSessionVO buildSessionVO(QuizSession session, Library library,
-                                         Integer position, boolean resumed) {
+                                         Integer position, Boolean resumed) {
         return QuizSessionVO.builder()
                 .sessionId(session.getId())
                 .libraryId(library.getId())
@@ -407,5 +407,49 @@ public class QuizServiceImpl implements QuizService {
                 .total(session.getTotal())
                 .currentPosition(position)
                 .build();
+    }
+
+    /**
+     * 查会话详情。
+     * <p>只读接口，不加事务；刷新页面和「返回刷题」都用它，避免误开新局。
+     */
+    @Override
+    public QuizSessionVO getSessionDetail(Long sessionId) {
+        // 1. 查会话
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+
+        // 2. 判归属
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 判状态：已结束的会话不返回数据
+        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
+            throw new BaseException(CodeEnum.SESSION_FINISHED);
+        }
+
+        // 4. 查题库：页面标题要用；题库已删说明数据异常
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+
+        // 5. 算当前题号：第一道未作答，全答完取最后一题
+        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(sessionId);
+        Set<Long> answered = new HashSet<>(
+                answerRecordMapper.selectAnsweredQuestionIds(sessionId));
+        Integer position = firstUnansweredPosition(records, answered);
+        if (position == null && !records.isEmpty()) {
+            position = records.get(records.size() - 1).getPosition();
+        }
+        if (position == null) {
+            throw new BaseException(CodeEnum.LIBRARY_EMPTY);
+        }
+
+        // 6. 复用 6.2 的组装方法；resumed 传 null 表示没有创建语义
+        return buildSessionVO(session, library, position, null);
     }
 }

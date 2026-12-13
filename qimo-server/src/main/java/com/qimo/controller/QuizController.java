@@ -43,4 +43,10 @@ public class QuizController {
     public Result<ActiveSessionVO> getActiveSession() {
         return Result.success(quizService.getActiveSession());
     }
+
+    /** 查会话详情，用于刷新恢复与深链。 */
+    @GetMapping("/{sessionId}")
+    public Result<QuizSessionVO> getSessionDetail(@PathVariable("sessionId") Long sessionId) {
+        return Result.success(quizService.getSessionDetail(sessionId));
+    }
 }

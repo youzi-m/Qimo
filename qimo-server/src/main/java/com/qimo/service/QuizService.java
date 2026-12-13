@@ -33,4 +33,13 @@ public interface QuizService {
      * @return 进行中会话摘要；无会话或题库已删时返回 null
      */
     ActiveSessionVO getActiveSession();
+
+    /**
+     * 查会话详情，用于刷新恢复、深链和「返回刷题」。
+     * <p>只读：不创建会话、不改变进度。
+     *
+     * @param sessionId 会话 id
+     * @return 会话状态与当前题目
+     */
+    QuizSessionVO getSessionDetail(Long sessionId);
 }
