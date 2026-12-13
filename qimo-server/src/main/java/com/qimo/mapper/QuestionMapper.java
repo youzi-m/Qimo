@@ -57,4 +57,7 @@ public interface QuestionMapper {
     /** 按会话位置取题，开始刷题与续答返回当前题用。SQL 见 QuestionMapper.xml */
     Question selectBySessionPosition(@Param("sessionId") Long sessionId,
                                      @Param("position") Integer position);
+
+    /** 题号面板：查会话内每个位置的题目。SQL 见 QuestionMapper.xml */
+    List<Map<String, Object>> selectPositionWithQuestion(@Param("sessionId") Long sessionId);
 }

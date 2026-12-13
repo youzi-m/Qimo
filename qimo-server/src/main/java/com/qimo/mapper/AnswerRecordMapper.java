@@ -34,4 +34,7 @@ public interface AnswerRecordMapper {
 
     /** 写入一条答题记录，插入后回填自增主键。SQL 见 AnswerRecordMapper.xml */
     int insert(AnswerRecord record);
+
+    /** 题号面板：查会话内全部作答记录。SQL 见 AnswerRecordMapper.xml */
+    List<AnswerRecord> selectBySession(@Param("sessionId") Long sessionId);
 }

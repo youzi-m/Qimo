@@ -94,4 +94,15 @@
         where sq.session_id = #{sessionId} and sq.position = #{position}
     </select>
 
+    <!-- 题号面板：一次取出 position 与 answer，判多选只看答案，不读题干与选项 -->
+    <select id="selectPositionWithQuestion" resultType="java.util.Map">
+        select sq.position as position,
+               q.id        as questionId,
+               q.answer    as answer
+        from session_question sq
+        join question q on q.id = sq.question_id
+        where sq.session_id = #{sessionId}
+        order by sq.position asc
+    </select>
+
 </mapper>

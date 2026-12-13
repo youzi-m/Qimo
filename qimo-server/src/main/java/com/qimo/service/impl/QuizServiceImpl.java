@@ -23,6 +23,9 @@ import com.qimo.pojo.enums.SessionStatusEnum;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.enums.QuestionStateEnum;
+import com.qimo.pojo.vo.QuizItemVO;
+import com.qimo.pojo.vo.QuizItemsVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizQuestionVO;
 import com.qimo.pojo.vo.QuizSessionVO;
@@ -349,7 +352,7 @@ public class QuizServiceImpl implements QuizService {
                 .seq(question.getSeq())
                 .stem(question.getStem())
                 .options(OptionJson.parse(question.getOptions()))
-                .multiple(isMultiple(question))
+                .multiple(isMultiple(question.getAnswer()))
                 .judgeable(question.getAnswer() != null)
                 .myAnswer(myAnswer)
                 .standardAnswer(standardAnswer)
@@ -358,15 +361,12 @@ public class QuizServiceImpl implements QuizService {
     }
 
     /**
-     * 推导是否多选：答案含逗号即为多选；答案为空时看题干是否含「多选」；否则单选。
-     * <p>不单独入库，与题库详情接口口径一致。
+     * 推导是否多选：答案含逗号即为多选，其余一律单选。
+     * <p>待补答案的题（answer 为 null）按单选处理；补上答案后自动变为多选。
+     * <p>不单独入库，刷题页与题号面板口径一致。
      */
-    private boolean isMultiple(Question question) {
-        String answer = question.getAnswer();
-        if (answer != null && !answer.isBlank()) {
-            return answer.contains(",");
-        }
-        return question.getStem() != null && question.getStem().contains("多选");
+    private boolean isMultiple(String answer) {
+        return answer != null && answer.contains(",");
     }
 
     /** 第一道未作答的 position；全部答完返回 null。 */
@@ -596,6 +596,60 @@ public class QuizServiceImpl implements QuizService {
                 .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
                 .total(session.getTotal())
                 .question(buildQuestion(sessionId, position))
+                .build();
+    }
+
+
+    /** 题号面板：两次查询组装全部格子，避免逐题 N+1。 */
+    @Override
+    public QuizItemsVO getSessionItems(Long sessionId) {
+        // 1. 查会话并校验归属；不校验状态，回看也要能打开面板
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 一次取出每个位置的题目
+        List<Map<String, Object>> rows = questionMapper.selectPositionWithQuestion(sessionId);
+
+        // 3. 一次取出作答结果，按 questionId 建索引
+        Set<Long> answered = new HashSet<>();
+        Map<Long, Boolean> correctOf = new HashMap<>();
+        for (AnswerRecord record : answerRecordMapper.selectBySession(sessionId)) {
+            answered.add(record.getQuestionId());
+            correctOf.put(record.getQuestionId(), record.getCorrect());
+        }
+
+        // 4. 组装格子：先判答没答，再判未判分，最后判对错
+        List<QuizItemVO> items = new ArrayList<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            Long questionId = ((Number) row.get("questionId")).longValue();
+            String answer = (String) row.get("answer");
+
+            String state;
+            if (!answered.contains(questionId)) {
+                state = QuestionStateEnum.UNANSWERED.name();  // 未答
+            } else if (correctOf.get(questionId) == null) {
+                state = QuestionStateEnum.UNJUDGED.name(); // 未判分
+            } else if (Boolean.TRUE.equals(correctOf.get(questionId))) {
+                state = QuestionStateEnum.CORRECT.name(); // 对
+            } else {
+                state = QuestionStateEnum.WRONG.name(); // 错
+            }
+
+            items.add(QuizItemVO.builder()
+                    .position(((Number) row.get("position")).intValue())
+                    .state(state)
+                    .multiple(isMultiple(answer))
+                    .build());
+        }
+
+        return QuizItemsVO.builder()
+                .total(items.size())
+                .items(items)
                 .build();
     }
 

@@ -4,6 +4,7 @@ import com.qimo.pojo.dto.SubmitAnswerDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizItemsVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 
@@ -65,4 +66,13 @@ public interface QuizService {
      * @return 题目与页面标题
      */
     QuizQuestionPageVO getQuestionAt(Long sessionId, Integer position);
+
+    /**
+     * 题号面板：全量返回每个位置的作答状态。
+     * <p>打开面板时请求一次即可，不校验会话状态。
+     *
+     * @param sessionId 会话 id
+     * @return 总题数与题号列表
+     */
+    QuizItemsVO getSessionItems(Long sessionId);
 }

@@ -7,6 +7,7 @@ import com.qimo.pojo.dto.SwitchOrderDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizItemsVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
@@ -66,5 +67,11 @@ public class QuizController {
             @PathVariable("sessionId") Long sessionId,
             @PathVariable("position") Integer position) {
         return Result.success(quizService.getQuestionAt(sessionId, position));
+    }
+
+    /** 题号面板。 */
+    @GetMapping("/{sessionId}/items")
+    public Result<QuizItemsVO> getSessionItems(@PathVariable("sessionId") Long sessionId) {
+        return Result.success(quizService.getSessionItems(sessionId));
     }
 }

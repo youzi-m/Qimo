@@ -53,4 +53,11 @@
              #{userAnswer}, #{correct,jdbcType=BOOLEAN}, #{createTime}, #{updateTime})
     </insert>
 
+    <!-- 题号面板：只取 question_id 与 correct 两列 -->
+    <select id="selectBySession" resultType="com.qimo.pojo.entity.AnswerRecord">
+        select question_id, correct
+        from answer_record
+        where session_id = #{sessionId}
+    </select>
+
 </mapper>
