@@ -21,6 +21,9 @@ public class QuizQuestionPageVO implements Serializable {
     /** 题库名称，刷新后恢复页面标题 */
     private String libraryTitle;
 
+    /** 本次出题顺序，刷新后恢复页面上的顺序标识 */
+    private String orderMode;
+
     /** 总题数，进度条分母 */
     private Integer total;
 

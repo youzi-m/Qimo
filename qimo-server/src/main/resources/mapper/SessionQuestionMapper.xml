@@ -72,4 +72,11 @@
         where session_id = #{sessionId} and question_id = #{questionId}
     </select>
 
+    <!-- position 唯一键保证最多一行；查不到说明越界或数据异常 -->
+    <select id="selectBySessionAndPosition" resultType="com.qimo.pojo.entity.SessionQuestion">
+        select id, session_id, question_id, position
+        from session_question
+        where session_id = #{sessionId} and position = #{position}
+    </select>
+
 </mapper>

@@ -7,6 +7,7 @@ import com.qimo.pojo.dto.SwitchOrderDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
 import jakarta.validation.Valid;
@@ -57,5 +58,13 @@ public class QuizController {
     public Result<AnswerResultVO> submitAnswer(@PathVariable("sessionId") Long sessionId,
                                                @RequestBody @Valid SubmitAnswerDTO dto) {
         return Result.success(quizService.submitAnswer(sessionId, dto));
+    }
+
+    /** 取指定位置的题。 */
+    @GetMapping("/{sessionId}/questions/{position}")
+    public Result<QuizQuestionPageVO> getQuestionAt(
+            @PathVariable("sessionId") Long sessionId,
+            @PathVariable("position") Integer position) {
+        return Result.success(quizService.getQuestionAt(sessionId, position));
     }
 }

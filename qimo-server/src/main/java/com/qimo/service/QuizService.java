@@ -4,6 +4,7 @@ import com.qimo.pojo.dto.SubmitAnswerDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 
 /** 刷题业务。 */
@@ -54,4 +55,14 @@ public interface QuizService {
      * @return 判分结果
      */
     AnswerResultVO submitAnswer(Long sessionId, SubmitAnswerDTO dto);
+
+    /**
+     * 取会话内指定位置的题目，用于翻页、跳题与刷新恢复。
+     * <p>不校验会话状态：看到结果页时会话仍未结束，回看题目也要能取到。
+     *
+     * @param sessionId 会话 id
+     * @param position  会话内位置，从 1 起
+     * @return 题目与页面标题
+     */
+    QuizQuestionPageVO getQuestionAt(Long sessionId, Integer position);
 }

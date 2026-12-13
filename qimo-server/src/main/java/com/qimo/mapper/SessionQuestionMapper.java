@@ -35,4 +35,8 @@ public interface SessionQuestionMapper {
     /** 校验题目是否属于该会话，返回记录或 null。SQL 见 SessionQuestionMapper.xml */
     SessionQuestion selectBySessionAndQuestion(@Param("sessionId") Long sessionId,
                                                @Param("questionId") Long questionId);
+
+    /** 按会话与位置查顺序记录，查不到说明越界。SQL 见 SessionQuestionMapper.xml */
+    SessionQuestion selectBySessionAndPosition(@Param("sessionId") Long sessionId,
+                                               @Param("position") Integer position);
 }

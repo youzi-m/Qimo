@@ -23,6 +23,7 @@ import com.qimo.pojo.enums.SessionStatusEnum;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizQuestionVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
@@ -563,6 +564,39 @@ public class QuizServiceImpl implements QuizService {
             throw new BaseException(CodeEnum.DATA_INCONSISTENT);
         }
         return question;
+    }
+
+
+    /** 取指定位置的题；不校验会话状态，回看也要能取到。 */
+    @Override
+    public QuizQuestionPageVO getQuestionAt(Long sessionId, Integer position) {
+        // 1. 查会话并校验归属
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 按位置查顺序记录，查不到说明越界
+        if (sessionQuestionMapper.selectBySessionAndPosition(sessionId, position) == null) {
+            throw new BaseException(CodeEnum.POSITION_OUT_OF_RANGE);
+        }
+
+        // 3. 查题库，只需要标题
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+
+        // 4. 题目与作答状态复用 buildQuestion，与 6.2 / 6.5 口径一致
+        return QuizQuestionPageVO.builder()
+                .libraryTitle(library.getTitle())
+                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
+                .total(session.getTotal())
+                .question(buildQuestion(sessionId, position))
+                .build();
     }
 
     /** 组装作答结果；待补答案的题不返回正确答案。 */
