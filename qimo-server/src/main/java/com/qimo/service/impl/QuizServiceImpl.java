@@ -728,6 +728,42 @@ public class QuizServiceImpl implements QuizService {
         }
     }
 
+
+    /**
+     * 全部重做：结束旧会话后按题库全量新建。
+     * <p>与 6.2 的区别只在「无条件结束旧会话」，题源与组装完全复用 create。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public QuizSessionVO redoAll(Long libraryId, String orderMode) {
+        // 1. 顺序参数可选，不传默认顺序
+        OrderModeEnum target = (orderMode == null || orderMode.isBlank())
+                ? OrderModeEnum.SEQUENTIAL
+                : OrderModeEnum.of(orderMode);
+        if (target == null) {
+            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
+        }
+
+        // 2. 查题库并校验归属
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!library.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 无条件结束该用户原有进行中会话，旧流水保留
+        int finished = quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
+        if (finished > 0) {
+            log.info("全部重做，结束旧会话 {} 个，libraryId={}", finished, libraryId);
+        }
+
+        // 4. 按题库全量新建，判空与组装复用 create
+        return create(userId, library, target);
+    }
+
     /** 组装作答结果；待补答案的题不返回正确答案。 */
     private AnswerResultVO buildAnswerResult(AnswerRecord record, Question question) {
         boolean judgeable = question.getAnswer() != null;

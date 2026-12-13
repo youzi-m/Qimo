@@ -88,4 +88,10 @@ public class QuizController {
         quizService.finishSession(sessionId);
         return Result.success();
     }
+
+    /** 全部重做：结束旧会话，按题库全量新建。 */
+    @PostMapping("/redo")
+    public Result<QuizSessionVO> redoAll(@RequestBody @Valid QuizStartDTO dto) {
+        return Result.success(quizService.redoAll(dto.getLibraryId(), dto.getOrderMode()));
+    }
 }

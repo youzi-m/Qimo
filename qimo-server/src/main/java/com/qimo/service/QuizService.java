@@ -93,4 +93,14 @@ public interface QuizService {
      * @param sessionId 会话 id
      */
     void finishSession(Long sessionId);
+
+    /**
+     * 全部重做：结束该用户原有进行中会话，按题库全部题目新建一局。
+     * <p>旧会话的答题流水保留，不删除。
+     *
+     * @param libraryId 题库 id
+     * @param orderMode SEQUENTIAL / RANDOM，不传默认顺序
+     * @return 新会话与第一题
+     */
+    QuizSessionVO redoAll(Long libraryId, String orderMode);
 }
