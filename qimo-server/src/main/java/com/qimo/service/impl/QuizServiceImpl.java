@@ -3,21 +3,30 @@ package com.qimo.service.impl;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
+import com.qimo.json.OptionJson;
 import com.qimo.mapper.AnswerRecordMapper;
+import com.qimo.mapper.LibraryMapper;
 import com.qimo.mapper.QuestionMapper;
 import com.qimo.mapper.QuizSessionMapper;
 import com.qimo.mapper.SessionQuestionMapper;
+import com.qimo.pojo.entity.AnswerRecord;
+import com.qimo.pojo.entity.Library;
+import com.qimo.pojo.entity.Question;
 import com.qimo.pojo.entity.QuizSession;
 import com.qimo.pojo.entity.SessionQuestion;
 import com.qimo.pojo.enums.OrderModeEnum;
 import com.qimo.pojo.enums.SessionStatusEnum;
+import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizQuestionVO;
+import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -43,6 +52,9 @@ public class QuizServiceImpl implements QuizService {
 
     @Autowired
     private QuestionMapper questionMapper;
+
+    @Autowired
+    private LibraryMapper libraryMapper;
 
     /**
      * 切换出题顺序。
@@ -175,5 +187,225 @@ public class QuizServiceImpl implements QuizService {
             }
         }
         return next;
+    }
+
+    /**
+     * 开始或继续刷题。
+     * <p>整个方法在一个事务内：结束旧会话、建新会话、写顺序快照要么全成要么全不成。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public QuizSessionVO startQuiz(Long libraryId, String orderMode) {
+        // 1. 校验顺序参数：即使续答会忽略它，非法值也要报错
+        OrderModeEnum target = OrderModeEnum.of(orderMode);
+        if (target == null) {
+            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
+        }
+
+        // 2. 查题库并校验归属
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!library.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 查该用户的进行中会话
+        QuizSession ongoing = quizSessionMapper.selectOngoingByUser(userId);
+
+        // 4. 同一题库 → 续答
+        if (ongoing != null && ongoing.getLibraryId().equals(libraryId)) {
+            return resume(ongoing, library);
+        }
+
+        // 5. 其它题库的会话 → 先结束，再走新建
+        if (ongoing != null) {
+            quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
+            log.info("切换题库，结束旧会话，sessionId={}，libraryId={}",
+                    ongoing.getId(), ongoing.getLibraryId());
+        }
+
+        // 6. 新建会话
+        return create(userId, library, target);
+    }
+
+    /** 续答：返回第一道未作答的题，全部答完返回最后一题。 */
+    private QuizSessionVO resume(QuizSession session, Library library) {
+        // 1. 查会话内所有题目顺序
+        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(session.getId());
+        // 2. 查记录内所有题目已作答的题目 id
+        Set<Long> answered = new HashSet<>(
+                answerRecordMapper.selectAnsweredQuestionIds(session.getId()));
+        // 3. 查会话内第一道未作答的题的位置；全部答完返回 null
+        Integer position = firstUnansweredPosition(records, answered);
+        if (position == null && !records.isEmpty()) {
+            position = records.get(records.size() - 1).getPosition();
+        }
+        if (position == null) {
+            throw new BaseException(CodeEnum.LIBRARY_EMPTY);
+        }
+
+        return buildSessionVO(session, library, position, true);
+    }
+
+    /** 新建：生成顺序快照并返回第一题。 */
+    private QuizSessionVO create(Long userId, Library library, OrderModeEnum target) {
+        // 判空与总数：一次 count 两用
+        int total = questionMapper.countByLibrary(library.getId());
+        if (total == 0) {
+            throw new BaseException(CodeEnum.LIBRARY_EMPTY);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        QuizSession session = QuizSession.builder()
+                .userId(userId)
+                .libraryId(library.getId())
+                .status(SessionStatusEnum.ONGOING.getCode())
+                .orderMode(target.getCode())
+                .total(total)
+                .createTime(now)
+                .build();
+        if (quizSessionMapper.insert(session) != 1 || session.getId() == null) {
+            throw new IllegalStateException("创建会话失败");
+        }
+
+        // 顺序快照：SEQUENTIAL 按 seq 升序，RANDOM 打乱
+        List<Map<String, Object>> rows = questionMapper.selectSeqByLibrary(library.getId());
+        List<Long> ids = new ArrayList<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            ids.add(((Number) row.get("id")).longValue());
+        }
+        if (target == OrderModeEnum.RANDOM) {
+            Collections.shuffle(ids);
+        }
+
+        List<SessionQuestion> records = new ArrayList<>(ids.size());
+        for (int i = 0; i < ids.size(); i++) {
+            records.add(SessionQuestion.builder()
+                    .sessionId(session.getId())
+                    .questionId(ids.get(i))
+                    .position(i + 1)
+                    .build());
+        }
+        sessionQuestionMapper.insertBatch(records);
+
+        log.info("新建会话，sessionId={}，libraryId={}，{} 题，{}",
+                session.getId(), library.getId(), total, target.name());
+
+        return buildSessionVO(session, library, 1, false);
+    }
+
+    /** 组装返回：会话摘要 + 指定位置的题目。 */
+    private QuizSessionVO buildSessionVO(QuizSession session, Library library,
+                                         Integer position, boolean resumed) {
+        return QuizSessionVO.builder()
+                .sessionId(session.getId())
+                .libraryId(library.getId())
+                .libraryTitle(library.getTitle())
+                .total(session.getTotal())
+                .currentPosition(position)
+                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
+                .resumed(resumed)
+                .question(position == null ? null : buildQuestion(session.getId(), position))
+                .build();
+    }
+
+    /** 按会话位置取题并组装，未作答时不返回标准答案。 */
+    private QuizQuestionVO buildQuestion(Long sessionId, Integer position) {
+        Question question = questionMapper.selectBySessionPosition(sessionId, position);
+        if (question == null) {
+            throw new BaseException(CodeEnum.DATA_INCONSISTENT);
+        }
+
+        // 唯一键保证一题一答：查到即答过，查不到即未答
+        AnswerRecord record = answerRecordMapper.selectBySessionAndQuestion(
+                sessionId, question.getId());
+        boolean answered = record != null;
+
+        // 未作答时这三项必须为空，避免作答前看到正确答案
+        String myAnswer = null;
+        String standardAnswer = null;
+        Boolean correct = null;
+        if (answered) {
+            myAnswer = record.getUserAnswer();
+            standardAnswer = question.getAnswer();
+            correct = record.getCorrect();
+        }
+
+        return QuizQuestionVO.builder()
+                .id(question.getId())
+                .seq(question.getSeq())
+                .stem(question.getStem())
+                .options(OptionJson.parse(question.getOptions()))
+                .multiple(isMultiple(question))
+                .judgeable(question.getAnswer() != null)
+                .myAnswer(myAnswer)
+                .standardAnswer(standardAnswer)
+                .correct(correct)
+                .build();
+    }
+
+    /**
+     * 推导是否多选：答案含逗号即为多选；答案为空时看题干是否含「多选」；否则单选。
+     * <p>不单独入库，与题库详情接口口径一致。
+     */
+    private boolean isMultiple(Question question) {
+        String answer = question.getAnswer();
+        if (answer != null && !answer.isBlank()) {
+            return answer.contains(",");
+        }
+        return question.getStem() != null && question.getStem().contains("多选");
+    }
+
+    /** 第一道未作答的 position；全部答完返回 null。 */
+    private Integer firstUnansweredPosition(List<SessionQuestion> records, Set<Long> answered) {
+        Integer next = null;
+        for (SessionQuestion record : records) {
+            if (!answered.contains(record.getQuestionId())
+                    && (next == null || record.getPosition() < next)) {
+                next = record.getPosition();
+            }
+        }
+        return next;
+    }
+
+    /** 查当前用户的进行中会话；题库已删时按无会话处理。 */
+    @Override
+    public ActiveSessionVO getActiveSession() {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BaseException(CodeEnum.UNAUTHORIZED);
+        }
+        QuizSession session = quizSessionMapper.selectOngoingByUser(userId);
+        if (session == null) {
+            return null;
+        }
+
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            // 题库已删但会话还在，属于异常数据；不阻断，按无会话返回
+            log.warn("进行中会话指向的题库已不存在，sessionId={}，libraryId={}",
+                    session.getId(), session.getLibraryId());
+            return null;
+        }
+
+        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(session.getId());
+        Set<Long> answered = new HashSet<>(
+                answerRecordMapper.selectAnsweredQuestionIds(session.getId()));
+        Integer position = firstUnansweredPosition(records, answered);
+        if (position == null && !records.isEmpty()) {
+            position = records.get(records.size() - 1).getPosition();
+        }
+
+        return ActiveSessionVO.builder()
+                .sessionId(session.getId())
+                .libraryId(library.getId())
+                .libraryTitle(library.getTitle())
+                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
+                .total(session.getTotal())
+                .currentPosition(position)
+                .build();
     }
 }

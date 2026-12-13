@@ -25,4 +25,30 @@
         update quiz_session set order_mode = #{orderMode} where id = #{sessionId}
     </update>
 
+    <!-- 一个用户最多一条进行中会话；order by 兜底防止历史脏数据 -->
+    <select id="selectOngoingByUser" resultType="com.qimo.pojo.entity.QuizSession">
+        select id, user_id, library_id, status, order_mode, total, finish_time, create_time
+        from quiz_session
+        where user_id = #{userId} and status = 0
+        order by create_time desc
+        limit 1
+    </select>
+
+    <!-- 切换题库或重做时，先把旧会话置为已结束 -->
+    <update id="finishOngoingByUser">
+        update quiz_session
+        set status = 1, finish_time = #{finishTime}
+        where user_id = #{userId} and status = 0
+    </update>
+
+    <!-- 新建会话，自增主键回填 -->
+    <insert id="insert" parameterType="com.qimo.pojo.entity.QuizSession"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into quiz_session
+            (user_id, library_id, status, order_mode, total, finish_time, create_time)
+        values
+            (#{userId}, #{libraryId}, #{status}, #{orderMode},
+             #{total}, #{finishTime,jdbcType=TIMESTAMP}, #{createTime})
+    </insert>
+
 </mapper>

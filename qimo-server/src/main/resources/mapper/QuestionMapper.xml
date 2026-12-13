@@ -78,4 +78,20 @@
         </foreach>
     </select>
 
+    <!-- 只取 id 与 seq，生成顺序快照用 -->
+    <select id="selectSeqByLibrary" resultType="java.util.Map">
+        select id, seq from question
+        where library_id = #{libraryId}
+        order by seq asc
+    </select>
+
+    <!-- 按会话内位置取题，返回首题用 -->
+    <select id="selectBySessionPosition" resultType="com.qimo.pojo.entity.Question">
+        select q.id, q.library_id, q.seq, q.type, q.stem, q.options,
+               q.answer, q.answer_edit_time
+        from session_question sq
+        join question q on q.id = sq.question_id
+        where sq.session_id = #{sessionId} and sq.position = #{position}
+    </select>
+
 </mapper>

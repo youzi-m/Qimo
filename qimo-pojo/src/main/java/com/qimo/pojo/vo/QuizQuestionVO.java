@@ -35,6 +35,9 @@ public class QuizQuestionVO implements Serializable {
     /** 是否多选，决定单选或多选交互 */
     private Boolean multiple;
 
+    /** 是否可判分：题目有标准答案时为 true，待补答案题为 false */
+    private Boolean judgeable;
+
     /** 我选过的答案，未答为 null */
     private String myAnswer;
 

@@ -7,11 +7,11 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
-/** 题库相关的数据访问。 */
+/** 题库相关的数据访问。一次导入产出一个题库，标题取文件名。 */
 @Mapper
 public interface LibraryMapper {
 
-    /** 统计当前用户已有的题库数量。 */
+    /** 统计题库数，上传前检查 200 个上限。 */
     @Select("select count(*) from library where user_id = #{userId}")
     long countByUserId(@Param("userId") Long userId);
 
@@ -21,12 +21,12 @@ public interface LibraryMapper {
     /** 按 id 查询题库，不限归属，归属由 Service 校验。SQL 见 LibraryMapper.xml */
     Library selectById(@Param("libraryId") Long libraryId);
 
-    /** 按创建时间倒序分页查询某用户的题库。SQL 见 LibraryMapper.xml */
+    /** 题库列表按创建时间倒序分页。SQL 见 LibraryMapper.xml */
     List<Library> selectPageByUser(@Param("userId") Long userId,
                                    @Param("offset") int offset,
                                    @Param("size") int size);
 
-    /** 题库题目数原子减 1。SQL 见 LibraryMapper.xml */
+    /** 删单题后题目数原子减 1，避免并发丢更新。SQL 见 LibraryMapper.xml */
     int decrementQuestionCount(@Param("libraryId") Long libraryId);
 
     /** 删除题库本身。SQL 见 LibraryMapper.xml */

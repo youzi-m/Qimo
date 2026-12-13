@@ -1,12 +1,17 @@
 package com.qimo.controller;
 
 import com.qimo.common.result.Result;
+import com.qimo.pojo.dto.QuizStartDTO;
 import com.qimo.pojo.dto.SwitchOrderDTO;
+import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,5 +30,17 @@ public class QuizController {
     public Result<OrderSwitchVO> switchOrder(@PathVariable("sessionId") Long sessionId,
                                              @RequestBody @Valid SwitchOrderDTO dto) {
         return Result.success(quizService.switchOrder(sessionId, dto.getOrderMode()));
+    }
+
+    /** 开始或继续刷题。 */
+    @PostMapping
+    public Result<QuizSessionVO> startQuiz(@RequestBody @Valid QuizStartDTO dto) {
+        return Result.success(quizService.startQuiz(dto.getLibraryId(), dto.getOrderMode()));
+    }
+
+    /** 查询进行中会话，无则返回 null。 */
+    @GetMapping("/active")
+    public Result<ActiveSessionVO> getActiveSession() {
+        return Result.success(quizService.getActiveSession());
     }
 }

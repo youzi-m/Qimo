@@ -3,15 +3,16 @@ package com.qimo.mapper;
 import com.qimo.pojo.entity.Question;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 import java.util.Map;
 
-/** 题目相关的数据访问。 */
+/** 题目相关的数据访问。seq 是题库内题号，删题后不重排。 */
 @Mapper
 public interface QuestionMapper {
 
-    /** 批量写入同一题库的题目。SQL 见 QuestionMapper.xml */
+    /** 导入时批量写入同一题库的题目。SQL 见 QuestionMapper.xml */
     int insertBatch(@Param("questions") List<Question> questions);
 
     /**
@@ -21,23 +22,23 @@ public interface QuestionMapper {
      */
     List<Map<String, Object>> countAnswerStatByLibraries(@Param("libraryIds") List<Long> libraryIds);
 
-    /** 按题号升序分页取题，不查 analysis。SQL 见 QuestionMapper.xml */
+    /** 题库预览分页取题，不查 analysis 大字段。SQL 见 QuestionMapper.xml */
     List<Question> selectPageByLibrary(@Param("libraryId") Long libraryId,
                                        @Param("offset") int offset,
                                        @Param("size") int size);
 
-    /** 按 id 查题目，不限归属，归属由 Service 校验。SQL 见 QuestionMapper.xml */
+    /** 按 id 查题目，归属由 Service 校验。SQL 见 QuestionMapper.xml */
     Question selectById(@Param("questionId") Long questionId);
 
     /** 删除题目本身。SQL 见 QuestionMapper.xml */
     int deleteById(@Param("questionId") Long questionId);
 
-    /** 更新标准答案与修正时间，题干与选项不可改。SQL 见 QuestionMapper.xml */
+    /** 修正答案时更新标准答案与修正时间。SQL 见 QuestionMapper.xml */
     int updateAnswer(@Param("questionId") Long questionId,
                      @Param("answer") String answer,
                      @Param("editTime") java.time.LocalDateTime editTime);
 
-    /** 查出题库下全部题目 id，供级联清理使用。SQL 见 QuestionMapper.xml */
+    /** 删库前先取题目 id，供清理无 library_id 的子表。SQL 见 QuestionMapper.xml */
     List<Long> selectIdsByLibrary(@Param("libraryId") Long libraryId);
 
     /** 删除题库下全部题目。SQL 见 QuestionMapper.xml */
@@ -45,4 +46,15 @@ public interface QuestionMapper {
 
     /** 批量查题目 id 与 seq，只取两列，避免读 stem/options 大字段。SQL 见 QuestionMapper.xml */
     List<Map<String, Object>> selectSeqByIds(@Param("questionIds") List<Long> questionIds);
+
+    /** 统计题库题目数，开课时判空与算 total 共用。 */
+    @Select("select count(*) from question where library_id = #{libraryId}")
+    int countByLibrary(@Param("libraryId") Long libraryId);
+
+    /** 查题库全部 id 与 seq，生成顺序快照用。SQL 见 QuestionMapper.xml */
+    List<Map<String, Object>> selectSeqByLibrary(@Param("libraryId") Long libraryId);
+
+    /** 按会话位置取题，开始刷题与续答返回当前题用。SQL 见 QuestionMapper.xml */
+    Question selectBySessionPosition(@Param("sessionId") Long sessionId,
+                                     @Param("position") Integer position);
 }

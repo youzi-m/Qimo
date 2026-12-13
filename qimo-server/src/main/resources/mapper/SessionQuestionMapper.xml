@@ -53,4 +53,16 @@
         </foreach>
     </insert>
 
+    <!-- 未作答 = session_question 里有、answer_record 里没有 -->
+    <select id="selectFirstUnansweredPosition" resultType="java.lang.Integer">
+        select min(sq.position)
+        from session_question sq
+        where sq.session_id = #{sessionId}
+          and not exists (
+              select 1 from answer_record ar
+              where ar.session_id = sq.session_id
+                and ar.question_id = sq.question_id
+          )
+    </select>
+
 </mapper>

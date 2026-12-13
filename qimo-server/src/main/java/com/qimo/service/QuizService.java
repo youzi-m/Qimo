@@ -1,6 +1,8 @@
 package com.qimo.service;
 
+import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
+import com.qimo.pojo.vo.QuizSessionVO;
 
 /** 刷题业务。 */
 public interface QuizService {
@@ -14,4 +16,21 @@ public interface QuizService {
      * @return 切换后的模式与应跳到的位置
      */
     OrderSwitchVO switchOrder(Long sessionId, String orderMode);
+
+    /**
+     * 开始或继续刷题。
+     * <p>同一题库有进行中会话则续答；其它题库的进行中会话先置为已结束再新建。
+     *
+     * @param libraryId 题库 id
+     * @param orderMode SEQUENTIAL / RANDOM
+     * @return 会话信息与当前题目
+     */
+    QuizSessionVO startQuiz(Long libraryId, String orderMode);
+
+    /**
+     * 查当前用户的进行中会话。
+     *
+     * @return 进行中会话摘要；无会话或题库已删时返回 null
+     */
+    ActiveSessionVO getActiveSession();
 }

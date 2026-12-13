@@ -4,22 +4,33 @@ import com.qimo.pojo.entity.QuizSession;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
-/** 刷题会话相关的数据访问。 */
+/** 刷题会话相关的数据访问。同一用户同时只允许一条进行中会话。 */
 @Mapper
 public interface QuizSessionMapper {
 
-    /** 查出题库下全部会话 id，供级联清理先删子表。SQL 见 QuizSessionMapper.xml */
+    /** 删库前先取会话 id，供清理 session_question。SQL 见 QuizSessionMapper.xml */
     List<Long> selectIdsByLibrary(@Param("libraryId") Long libraryId);
 
-    /** 删除题库下全部会话，不论进行中还是已结束。SQL 见 QuizSessionMapper.xml */
+    /** 删库时连进行中会话一起删。SQL 见 QuizSessionMapper.xml */
     int deleteByLibrary(@Param("libraryId") Long libraryId);
 
-    /** 按 id 查会话，不限状态，状态由 Service 校验。SQL 见 QuizSessionMapper.xml */
+    /** 按 id 查会话，状态校验放 Service。SQL 见 QuizSessionMapper.xml */
     QuizSession selectById(@Param("sessionId") Long sessionId);
 
-    /** 更新出题顺序。SQL 见 QuizSessionMapper.xml */
+    /** 切换顺序后更新会话的模式标记。SQL 见 QuizSessionMapper.xml */
     int updateOrderMode(@Param("sessionId") Long sessionId,
                         @Param("orderMode") Integer orderMode);
+
+    /** 查该用户的进行中会话，最多一条。SQL 见 QuizSessionMapper.xml */
+    QuizSession selectOngoingByUser(@Param("userId") Long userId);
+
+    /** 切换题库或重做时结束旧会话。SQL 见 QuizSessionMapper.xml */
+    int finishOngoingByUser(@Param("userId") Long userId,
+                            @Param("finishTime") LocalDateTime finishTime);
+
+    /** 新建会话，插入后把自增主键回填到 id。SQL 见 QuizSessionMapper.xml */
+    int insert(QuizSession session);
 }

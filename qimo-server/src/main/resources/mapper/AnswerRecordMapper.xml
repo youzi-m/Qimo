@@ -34,4 +34,12 @@
         select question_id from answer_record where session_id = #{sessionId}
     </select>
 
+    <!-- 一题一答，唯一键保证最多一行 -->
+    <select id="selectBySessionAndQuestion" resultType="com.qimo.pojo.entity.AnswerRecord">
+        select id, session_id, user_id, library_id, question_id,
+               user_answer, correct, create_time, update_time
+        from answer_record
+        where session_id = #{sessionId} and question_id = #{questionId}
+    </select>
+
 </mapper>
