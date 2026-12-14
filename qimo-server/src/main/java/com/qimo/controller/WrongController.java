@@ -4,11 +4,14 @@ import com.qimo.common.result.PageResult;
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.LibraryQueryDTO;
 import com.qimo.pojo.vo.WrongLibraryVO;
+import com.qimo.pojo.vo.WrongQuestionPageVO;
 import com.qimo.service.WrongService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -26,6 +29,15 @@ public class WrongController {
     public Result<PageResult<WrongLibraryVO>> listWrongLibraries(
             @ModelAttribute LibraryQueryDTO dto) {
         return Result.success(wrongService.listWrongLibraries(dto));
+    }
+
+    /** 7.4 某题库的错题列表，用于错题本右侧逐题浏览。 */
+    @GetMapping("/libraries/{libraryId}/questions")
+    public Result<WrongQuestionPageVO> listWrongQuestions(
+            @PathVariable("libraryId") Long libraryId,
+            @RequestParam(value = "page", required = false) Integer page,
+            @RequestParam(value = "size", required = false) Integer size) {
+        return Result.success(wrongService.getWrongQuestions(libraryId, page, size));
     }
 
     /** 7.5 错题总数，供侧栏徽标使用。 */

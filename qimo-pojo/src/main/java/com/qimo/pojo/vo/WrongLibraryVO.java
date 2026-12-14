@@ -27,6 +27,9 @@ public class WrongLibraryVO implements Serializable {
     /** 题库名称 */
     private String title;
 
+    /** 题库题型 */
+    private String questionType;
+
     /** 题库创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;

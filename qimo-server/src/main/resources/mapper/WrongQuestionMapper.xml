@@ -86,6 +86,7 @@
     <select id="selectWrongLibraries" resultType="com.qimo.pojo.vo.WrongLibraryVO">
         select l.id             as libraryId,
                l.title          as title,
+               l.question_type  as questionType,
                l.create_time    as createTime,
                l.question_count as questionCount,
                count(*)         as wrongCount
@@ -104,9 +105,33 @@
         <if test="endDate != null">
             and l.create_time &lt; date_add(#{endDate}, interval 1 day)
         </if>
-        group by l.id, l.title, l.create_time, l.question_count
+        group by l.id, l.title, l.question_type, l.create_time, l.question_count
         order by max(wq.last_wrong_time) desc, l.id desc
         limit #{page}, #{size}
+    </select>
+
+    <!-- 7.4 某题库当前错题数；与下面的分页查询同 join，保证总数与列表口径一致 -->
+    <select id="countWrongQuestionsByLibrary" resultType="int">
+        select count(*)
+        from wrong_question wq
+        join question q on q.id = wq.question_id
+        where wq.user_id = #{userId} and wq.library_id = #{libraryId}
+    </select>
+
+    <!-- 7.4 错题分页：题源是 wrong_question，题目字段 join question 取；按题库 seq 升序 -->
+    <!-- last_answer 直接取错题表当前值，不回捞 answer_record -->
+    <select id="selectWrongQuestionRows" resultType="com.qimo.pojo.dto.WrongQuestionRow">
+        select q.id        as questionId,
+               q.seq       as seq,
+               q.stem      as stem,
+               q.options   as options,
+               wq.last_answer as lastWrongAnswer,
+               q.answer    as correctAnswer
+        from wrong_question wq
+        join question q on q.id = wq.question_id
+        where wq.user_id = #{userId} and wq.library_id = #{libraryId}
+        order by q.seq asc
+        limit #{offset}, #{size}
     </select>
 
     <!-- 7.5 错题总数；uk_user_question 保证一题一条，直接 count(*) -->

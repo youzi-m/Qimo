@@ -4,14 +4,21 @@ import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
 import com.qimo.common.result.PageResult;
+import com.qimo.json.OptionJson;
+import com.qimo.mapper.LibraryMapper;
 import com.qimo.mapper.WrongQuestionMapper;
 import com.qimo.pojo.dto.LibraryQueryDTO;
+import com.qimo.pojo.dto.WrongQuestionRow;
+import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.vo.WrongLibraryVO;
+import com.qimo.pojo.vo.WrongQuestionPageVO;
+import com.qimo.pojo.vo.WrongQuestionVO;
 import com.qimo.service.WrongService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /** 错题本业务实现。 */
@@ -21,8 +28,15 @@ public class WrongServiceImpl implements WrongService {
     /** 每页条数默认值；不设上限，错题库数量受题库上限约束 */
     private static final int DEFAULT_LIST_SIZE = 6;
 
+    /** 错题分页的每页条数默认值与上限 */
+    private static final int DEFAULT_PAGE_SIZE = 100;
+    private static final int MAX_PAGE_SIZE = 100;
+
     @Autowired
     private WrongQuestionMapper wrongQuestionMapper;
+
+    @Autowired
+    private LibraryMapper libraryMapper;
 
     // ==================== 7.1 错题库列表 ====================
 
@@ -62,6 +76,67 @@ public class WrongServiceImpl implements WrongService {
         // 5. 当前页错题库，按最近答错时间倒序
         List<WrongLibraryVO> wrongLibraries = wrongQuestionMapper.selectWrongLibraries(queryDTO);
         return PageResult.of(total, wrongLibraries);
+    }
+
+    // ==================== 7.4 某题库的错题列表 ====================
+
+    /**
+     * 某题库的错题清单。
+     * <p>只返回该题库当前仍未消灭的错题，按题库内题号升序，并带上该题最后一次错误答案。
+     */
+    @Override
+    public WrongQuestionPageVO getWrongQuestions(Long libraryId, Integer page, Integer size) {
+        // 1. 先查存在性，再判归属，两者错误码不同
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        if (!library.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 分页参数静默修正：越界不算用户错误
+        int currentPage = (page == null || page < 1) ? 1 : page;
+        int pageSize = (size == null || size < 1) ? DEFAULT_PAGE_SIZE
+                : Math.min(size, MAX_PAGE_SIZE);
+
+        // 3. 错题总数作分页总数；为 0 时直接返回空页，不必再查列表
+        int wrongCount = wrongQuestionMapper.countWrongQuestionsByLibrary(
+                UserContext.getUserId(), libraryId);
+        if (wrongCount == 0) {
+            return WrongQuestionPageVO.builder()
+                    .libraryTitle(library.getTitle())
+                    .wrongCount(0)
+                    .page(currentPage)
+                    .size(pageSize)
+                    .list(List.of())
+                    .build();
+        }
+
+        // 4. 按题库 seq 升序分页取题
+        List<WrongQuestionRow> rows = wrongQuestionMapper.selectWrongQuestionRows(
+                UserContext.getUserId(), libraryId, (currentPage - 1) * pageSize, pageSize);
+
+        // 5. 组装列表；选项 JSON 解析失败时返回空列表，不让单条脏数据拖垮整页
+        List<WrongQuestionVO> items = new ArrayList<>(rows.size());
+        for (WrongQuestionRow row : rows) {
+            items.add(WrongQuestionVO.builder()
+                    .questionId(row.getQuestionId())
+                    .seq(row.getSeq())
+                    .stem(row.getStem())
+                    .options(OptionJson.parse(row.getOptions()))
+                    .lastWrongAnswer(row.getLastWrongAnswer())
+                    .correctAnswer(row.getCorrectAnswer())
+                    .build());
+        }
+
+        return WrongQuestionPageVO.builder()
+                .libraryTitle(library.getTitle())
+                .wrongCount(wrongCount)
+                .page(currentPage)
+                .size(pageSize)
+                .list(items)
+                .build();
     }
 
     // ==================== 7.5 错题总数 ====================

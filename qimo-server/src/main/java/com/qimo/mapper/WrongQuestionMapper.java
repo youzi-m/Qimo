@@ -1,6 +1,7 @@
 package com.qimo.mapper;
 
 import com.qimo.pojo.dto.LibraryQueryDTO;
+import com.qimo.pojo.dto.WrongQuestionRow;
 import com.qimo.pojo.entity.WrongQuestion;
 import com.qimo.pojo.vo.WrongLibraryVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -42,6 +43,16 @@ public interface WrongQuestionMapper {
 
     /** 7.1 错题库分页，按最近答错时间倒序。SQL 见 WrongQuestionMapper.xml */
     List<WrongLibraryVO> selectWrongLibraries(LibraryQueryDTO query);
+
+    /** 7.4 统计某题库当前的错题数，作 7.4 的分页总数。SQL 见 WrongQuestionMapper.xml */
+    int countWrongQuestionsByLibrary(@Param("userId") Long userId,
+                                     @Param("libraryId") Long libraryId);
+
+    /** 7.4 某题库当前错题分页，按题库 seq 升序，带出最后一次错误答案。SQL 见 WrongQuestionMapper.xml */
+    List<WrongQuestionRow> selectWrongQuestionRows(@Param("userId") Long userId,
+                                                   @Param("libraryId") Long libraryId,
+                                                   @Param("offset") int offset,
+                                                   @Param("size") int size);
 
     /** 7.5 当前用户的错题总数，侧栏徽标用。SQL 见 WrongQuestionMapper.xml */
     long countWrongQuestions(@Param("userId") Long userId);

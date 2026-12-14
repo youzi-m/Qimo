@@ -3,6 +3,7 @@ package com.qimo.service;
 import com.qimo.common.result.PageResult;
 import com.qimo.pojo.dto.LibraryQueryDTO;
 import com.qimo.pojo.vo.WrongLibraryVO;
+import com.qimo.pojo.vo.WrongQuestionPageVO;
 
 /** 错题本业务。 */
 public interface WrongService {
@@ -15,6 +16,18 @@ public interface WrongService {
      * @return 满足条件的错题库总数与当前页卡片
      */
     PageResult<WrongLibraryVO> listWrongLibraries(LibraryQueryDTO dto);
+
+    /**
+     * 某题库的错题清单，用于错题本右侧逐题浏览。
+     * <p>题源是错题表而非题库全量题目：只返回该题库当前仍在错题库的题，按题库 seq 升序。
+     * <p>size 默认 100、上限 100，page 小于 1 时按 1 处理。
+     *
+     * @param libraryId 题库 id
+     * @param page      页码，从 1 开始
+     * @param size      每页条数
+     * @return 题库名、错题数、分页信息与当前页错题
+     */
+    WrongQuestionPageVO getWrongQuestions(Long libraryId, Integer page, Integer size);
 
     /**
      * 当前用户的错题总数，供侧栏徽标使用。
