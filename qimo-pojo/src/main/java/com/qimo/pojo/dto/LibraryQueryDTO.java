@@ -26,10 +26,10 @@ public class LibraryQueryDTO implements Serializable {
     // 题库类型，模糊匹配
     private String questionType;
 
-    // 开始日期，包含当天
+    // 开始日期，包含当天；5.3 按题库创建时间，7.1 按最近答错时间
     private LocalDate startDate;
 
-    // 结束日期，包含当天
+    // 结束日期，包含当天；5.3 按题库创建时间，7.1 按最近答错时间
     private LocalDate endDate;
 
 }

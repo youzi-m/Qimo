@@ -62,50 +62,57 @@
         order by q.seq asc
     </select>
 
-    <!-- 7.1 存在错题的题库数；join 保证题库已删时不计数 -->
-    <select id="countWrongLibraries" resultType="long">
-        select count(distinct wq.library_id)
-        from wrong_question wq
-        join library l on l.id = wq.library_id and l.user_id = wq.user_id
-        where wq.user_id = #{userId}
+    <!-- 7.1 错题库筛选条件：名称与题型；count 与列表共用 -->
+    <sql id="wrongLibraryFilters">
         <if test="title != null and title != ''">
             and instr(l.title, #{title}) &gt; 0
         </if>
         <if test="questionType != null and questionType != ''">
             and l.question_type = #{questionType}
         </if>
+    </sql>
+
+    <!-- 7.1 日期范围：按该错题库最近答错时间，含当天；count 与列表共用 -->
+    <sql id="wrongLibraryDateHaving">
         <if test="startDate != null">
-            and l.create_time &gt;= #{startDate}
+            and max(wq.last_wrong_time) &gt;= #{startDate}
         </if>
         <if test="endDate != null">
-            and l.create_time &lt; date_add(#{endDate}, interval 1 day)
+            and max(wq.last_wrong_time) &lt; date_add(#{endDate}, interval 1 day)
         </if>
+    </sql>
+
+    <!-- 7.1 存在错题的题库数；join 保证题库已删时不计数 -->
+    <!-- 日期条件必须作用在按题库聚合后的最近答错时间上，与列表使用同一 having 片段 -->
+    <select id="countWrongLibraries" resultType="long">
+        select count(*)
+        from (
+            select wq.library_id
+            from wrong_question wq
+            join library l on l.id = wq.library_id and l.user_id = wq.user_id
+            where wq.user_id = #{userId}
+            <include refid="wrongLibraryFilters"/>
+            group by wq.library_id
+            having 1 = 1
+            <include refid="wrongLibraryDateHaving"/>
+        ) t
     </select>
 
-    <!-- 7.1 按题库分组统计错题数；最近答错的题库排前面 -->
+    <!-- 7.1 按题库分组统计错题数；最近答错的题库排前面；lastWrongTime 同时用于展示与日期筛选 -->
     <select id="selectWrongLibraries" resultType="com.qimo.pojo.vo.WrongLibraryVO">
-        select l.id             as libraryId,
-               l.title          as title,
-               l.question_type  as questionType,
-               l.create_time    as createTime,
-               l.question_count as questionCount,
-               count(*)         as wrongCount
+        select l.id                    as libraryId,
+               l.title                 as title,
+               l.question_type         as questionType,
+               max(wq.last_wrong_time) as lastWrongTime,
+               l.question_count        as questionCount,
+               count(*)                as wrongCount
         from wrong_question wq
         join library l on l.id = wq.library_id and l.user_id = wq.user_id
         where wq.user_id = #{userId}
-        <if test="title != null and title != ''">
-            and instr(l.title, #{title}) &gt; 0
-        </if>
-        <if test="questionType != null and questionType != ''">
-            and l.question_type = #{questionType}
-        </if>
-        <if test="startDate != null">
-            and l.create_time &gt;= #{startDate}
-        </if>
-        <if test="endDate != null">
-            and l.create_time &lt; date_add(#{endDate}, interval 1 day)
-        </if>
-        group by l.id, l.title, l.question_type, l.create_time, l.question_count
+        <include refid="wrongLibraryFilters"/>
+        group by l.id, l.title, l.question_type, l.question_count
+        having 1 = 1
+        <include refid="wrongLibraryDateHaving"/>
         order by max(wq.last_wrong_time) desc, l.id desc
         limit #{page}, #{size}
     </select>

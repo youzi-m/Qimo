@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 错题本左侧卡片。
  * <p>wrongCount 按题去重：同一道题错多次仍算一道。
+ * <p>lastWrongTime 取该题库当前错题的最近答错时间，与列表排序、日期筛选同口径。
  */
 @Data
 @Builder
@@ -30,9 +31,9 @@ public class WrongLibraryVO implements Serializable {
     /** 题库题型 */
     private String questionType;
 
-    /** 题库创建时间 */
+    /** 最近一次答错时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime createTime;
+    private LocalDateTime lastWrongTime;
 
     /** 题库总题数 */
     private Integer questionCount;

@@ -61,6 +61,21 @@
         limit #{page}, #{size}
     </select>
 
+    <!-- 8.1 统计用题库列表；lastPracticeTime 取最近作答时间，从未作答回退到题库创建时间 -->
+    <select id="selectStatLibraries" resultType="com.qimo.pojo.vo.StatLibraryVO">
+        select l.id             as libraryId,
+               l.title          as title,
+               l.question_count as questionCount,
+               coalesce(max(ar.create_time), l.create_time) as lastPracticeTime
+        from library l
+        left join answer_record ar
+          on ar.library_id = l.id and ar.user_id = l.user_id
+        where l.user_id = #{userId}
+        group by l.id, l.title, l.question_count, l.create_time
+        order by coalesce(max(ar.create_time), l.create_time) desc, l.id desc
+        limit #{offset}, #{size}
+    </select>
+
     <!-- 原子减 1，避免先查后写在并发删题时丢更新；question_count > 0 兜底防负数 -->
     <update id="decrementQuestionCount">
         update library

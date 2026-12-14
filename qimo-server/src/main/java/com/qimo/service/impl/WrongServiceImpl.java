@@ -47,7 +47,7 @@ public class WrongServiceImpl implements WrongService {
 
     // ==================== 7.1 错题库列表 ====================
 
-    /** 错题库分页列表，支持按题库名称模糊与创建日期筛选。 */
+    /** 错题库分页列表，支持按题库名称模糊、题型与最近答错时间范围筛选。 */
     @Override
     public PageResult<WrongLibraryVO> listWrongLibraries(LibraryQueryDTO queryDTO) {
         Long userId = UserContext.getUserId();

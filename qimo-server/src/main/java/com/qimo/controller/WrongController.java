@@ -25,7 +25,7 @@ public class WrongController {
     @Autowired
     private WrongService wrongService;
 
-    /** 7.1 错题库列表，支持名称与创建日期筛选。 */
+    /** 7.1 错题库列表，支持名称、题型与最近答错日期筛选。 */
     @GetMapping("/libraries")
     public Result<PageResult<WrongLibraryVO>> listWrongLibraries(
             @ModelAttribute LibraryQueryDTO dto) {
