@@ -62,4 +62,56 @@
         order by q.seq asc
     </select>
 
+    <!-- 7.1 存在错题的题库数；join 保证题库已删时不计数 -->
+    <select id="countWrongLibraries" resultType="long">
+        select count(distinct wq.library_id)
+        from wrong_question wq
+        join library l on l.id = wq.library_id and l.user_id = wq.user_id
+        where wq.user_id = #{userId}
+        <if test="title != null and title != ''">
+            and instr(l.title, #{title}) &gt; 0
+        </if>
+        <if test="questionType != null and questionType != ''">
+            and l.question_type = #{questionType}
+        </if>
+        <if test="startDate != null">
+            and l.create_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            and l.create_time &lt; date_add(#{endDate}, interval 1 day)
+        </if>
+    </select>
+
+    <!-- 7.1 按题库分组统计错题数；最近答错的题库排前面 -->
+    <select id="selectWrongLibraries" resultType="com.qimo.pojo.vo.WrongLibraryVO">
+        select l.id             as libraryId,
+               l.title          as title,
+               l.create_time    as createTime,
+               l.question_count as questionCount,
+               count(*)         as wrongCount
+        from wrong_question wq
+        join library l on l.id = wq.library_id and l.user_id = wq.user_id
+        where wq.user_id = #{userId}
+        <if test="title != null and title != ''">
+            and instr(l.title, #{title}) &gt; 0
+        </if>
+        <if test="questionType != null and questionType != ''">
+            and l.question_type = #{questionType}
+        </if>
+        <if test="startDate != null">
+            and l.create_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            and l.create_time &lt; date_add(#{endDate}, interval 1 day)
+        </if>
+        group by l.id, l.title, l.create_time, l.question_count
+        order by max(wq.last_wrong_time) desc, l.id desc
+        limit #{page}, #{size}
+    </select>
+
+    <!-- 7.5 错题总数；uk_user_question 保证一题一条，直接 count(*) -->
+    <select id="countWrongQuestions" resultType="long">
+        select count(*) from wrong_question where user_id = #{userId}
+    </select>
+
 </mapper>

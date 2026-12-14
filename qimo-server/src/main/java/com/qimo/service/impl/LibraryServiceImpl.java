@@ -13,6 +13,7 @@ import com.qimo.mapper.QuestionMapper;
 import com.qimo.mapper.QuizSessionMapper;
 import com.qimo.mapper.SessionQuestionMapper;
 import com.qimo.mapper.WrongQuestionMapper;
+import com.qimo.pojo.dto.LibraryQueryDTO;
 import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.entity.Question;
 import com.qimo.pojo.vo.LibraryDetailVO;
@@ -24,6 +25,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,13 +37,12 @@ import java.util.Map;
 @Service
 public class LibraryServiceImpl implements LibraryService {
 
+    /** 题库列表每页条数默认值；不设上限，题库总量 200 天然封顶 */
+    private static final int DEFAULT_LIST_SIZE = 6;
+
     /** 每页题数默认值与上限，与接口契约一致 */
     private static final int DEFAULT_PAGE_SIZE = 100;
     private static final int MAX_PAGE_SIZE = 100;
-
-    /** 题库列表每页条数默认值与上限，与接口契约一致 */
-    private static final int DEFAULT_LIST_SIZE = 10;
-    private static final int MAX_LIST_SIZE = 50;
 
     @Autowired
     private LibraryMapper libraryMapper;
@@ -128,32 +130,43 @@ public class LibraryServiceImpl implements LibraryService {
                 .build();
     }
 
-    /**
-     * 获取题库列表
-     */
+    /** 题库卡片分页列表，支持按名称模糊与创建日期筛选。 */
     @Override
-    public PageResult<LibraryVO> listLibraries(Integer page, Integer size) {
+    public PageResult<LibraryVO> listLibraries(LibraryQueryDTO queryDTO) {
         Long userId = UserContext.getUserId();
         if (userId == null) {
             throw new BaseException(CodeEnum.UNAUTHORIZED);
         }
 
-        // 1. 分页参数静默修正，越界不算用户错误
-        int currentPage = (page == null || page < 1) ? 1 : page;
-        int pageSize = (size == null || size < 1) ? DEFAULT_LIST_SIZE
-                : Math.min(size, MAX_LIST_SIZE);
-
-        // 2. 先查总数，为 0 时直接返回，省掉后面两次查询
-        long total = libraryMapper.countByUserId(userId);
-        if (total == 0) {
-            return PageResult.of(0L, List.of());
+        // 1. 日期先后校验，避免查出空结果却不知道为什么
+        LocalDate startDate = queryDTO.getStartDate();
+        LocalDate endDate = queryDTO.getEndDate();
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new BaseException(CodeEnum.PARAM_INVALID, "开始日期不能晚于结束日期");
         }
 
-        // 3. 当前页题库，按创建时间倒序
-        List<Library> libraries = libraryMapper.selectPageByUser(
-                userId, (currentPage - 1) * pageSize, pageSize);
+        // 2. 分页参数只算一次，归一后写回 DTO，SQL 直接用
+        int currentPage = (queryDTO.getPage() == null || queryDTO.getPage() < 1)
+                ? 1 : queryDTO.getPage();
+        int pageSize = (queryDTO.getSize() == null || queryDTO.getSize() < 1)
+                ? DEFAULT_LIST_SIZE : queryDTO.getSize();
+        currentPage = (currentPage - 1) * pageSize;
+        queryDTO.setPage(currentPage);
+        queryDTO.setSize(pageSize);
 
-        // 4. 一次查询拿回本页所有题库的答案统计，避免 N+1
+        // 3. 填充 userId，前端不传，只能从 JWT 取
+        queryDTO.setUserId(userId);
+
+        // 4. 先查总数，为 0 或页码越界时直接返回空页
+        long total = libraryMapper.countLibraries(queryDTO);
+        if (currentPage >= total) {
+            return PageResult.of(total, List.of());
+        }
+
+        // 5. 当前页题库，按创建时间倒序
+        List<Library> libraries = libraryMapper.selectPageByUser(queryDTO);
+
+        // 6. 一次查询拿回本页所有题库的答案统计，避免 N+1
         Map<Long, Map<String, Object>> stats = new HashMap<>();
         if (!libraries.isEmpty()) {
             List<Long> ids = new ArrayList<>(libraries.size());
@@ -165,7 +178,7 @@ public class LibraryServiceImpl implements LibraryService {
             }
         }
 
-        // 5. 组装卡片
+        // 7. 组装卡片
         List<LibraryVO> items = new ArrayList<>(libraries.size());
         for (Library library : libraries) {
             Map<String, Object> key = stats.get(library.getId());

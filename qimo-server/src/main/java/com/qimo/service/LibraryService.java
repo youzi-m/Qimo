@@ -1,6 +1,7 @@
 package com.qimo.service;
 
 import com.qimo.common.result.PageResult;
+import com.qimo.pojo.dto.LibraryQueryDTO;
 import com.qimo.pojo.vo.LibraryDetailVO;
 import com.qimo.pojo.vo.LibraryVO;
 
@@ -19,12 +20,12 @@ public interface LibraryService {
 
     /**
      * 题库卡片分页列表，按创建时间倒序。
+     * <p>支持按名称模糊与创建日期范围筛选，条件之间为 AND。
      *
-     * @param page 页码，从 1 开始，默认 1
-     * @param size 每页条数，默认 10，上限 50
-     * @return 题库总数与当前页卡片
+     * @param dto 分页与筛选条件
+     * @return 满足条件的题库总数与当前页卡片
      */
-    PageResult<LibraryVO> listLibraries(Integer page, Integer size);
+    PageResult<LibraryVO> listLibraries(LibraryQueryDTO dto);
 
     /**
      * 删除整个题库，级联清理题目、答题记录、错题、修正日志与会话。

@@ -20,13 +20,45 @@
         where id = #{libraryId}
     </select>
 
-    <!-- 按创建时间倒序分页；id 作为第二排序键保证同毫秒创建时顺序稳定 -->
+    <!-- 筛选后的题库总数；条件必须与 selectPageByUser 保持一致 -->
+    <select id="countLibraries" resultType="long">
+        select count(*)
+        from library l
+        where l.user_id = #{userId}
+        <if test="title != null and title != ''">
+            and instr(l.title, #{title}) &gt; 0
+        </if>
+        <if test="questionType != null and questionType != ''">
+            and l.question_type = #{questionType}
+        </if>
+        <if test="startDate != null">
+            and l.create_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            and l.create_time &lt; date_add(#{endDate}, interval 1 day)
+        </if>
+    </select>
+
+    <!-- 题库分页；id 作第二排序键，保证同毫秒创建时顺序稳定 -->
     <select id="selectPageByUser" resultType="com.qimo.pojo.entity.Library">
-        select id, user_id, title, question_type, question_count, create_time, update_time
-        from library
-        where user_id = #{userId}
-        order by create_time desc, id desc
-        limit #{offset}, #{size}
+        select l.id, l.user_id, l.title, l.question_type,
+               l.question_count, l.create_time, l.update_time
+        from library l
+        where l.user_id = #{userId}
+        <if test="title != null and title != ''">
+            and instr(l.title, #{title}) &gt; 0
+        </if>
+        <if test="questionType != null and questionType != ''">
+            and l.question_type = #{questionType}
+        </if>
+        <if test="startDate != null">
+            and l.create_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            and l.create_time &lt; date_add(#{endDate}, interval 1 day)
+        </if>
+        order by l.create_time desc, l.id desc
+        limit #{page}, #{size}
     </select>
 
     <!-- 原子减 1，避免先查后写在并发删题时丢更新；question_count > 0 兜底防负数 -->
