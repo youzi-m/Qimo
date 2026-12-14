@@ -3,6 +3,7 @@ package com.qimo.controller;
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.QuizStartDTO;
 import com.qimo.pojo.dto.SubmitAnswerDTO;
+import com.qimo.pojo.dto.WrongRedoDTO;
 import com.qimo.pojo.dto.SwitchOrderDTO;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
@@ -93,5 +94,12 @@ public class QuizController {
     @PostMapping("/redo")
     public Result<QuizSessionVO> redoAll(@RequestBody @Valid QuizStartDTO dto) {
         return Result.success(quizService.redoAll(dto.getLibraryId(), dto.getOrderMode()));
+    }
+
+    /** 重做错题：结果页带 sessionId，错题本不带。 */
+    @PostMapping("/wrong-redo")
+    public Result<QuizSessionVO> redoWrong(@RequestBody @Valid WrongRedoDTO dto) {
+        return Result.success(quizService.redoWrong(
+                dto.getLibraryId(), dto.getSessionId(), dto.getOrderMode()));
     }
 }

@@ -4,6 +4,8 @@ import com.qimo.pojo.entity.WrongQuestion;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /** 错题相关的数据访问。只存当前未消灭的错题，答对即删。 */
 @Mapper
 public interface WrongQuestionMapper {
@@ -24,4 +26,12 @@ public interface WrongQuestionMapper {
     /** 结果页：本会话答错且当前仍在错题库的题数。SQL 见 WrongQuestionMapper.xml */
     int countRedoWrong(@Param("userId") Long userId,
                        @Param("sessionId") Long sessionId);
+
+    /** 结果页重做错题：本会话答错且仍在错题库的题目 id，按 seq 升序。SQL 见 WrongQuestionMapper.xml */
+    List<Long> selectRedoQuestionIds(@Param("userId") Long userId,
+                                     @Param("sessionId") Long sessionId);
+
+    /** 错题本只做错题：该题库当前错题库的题目 id，按 seq 升序。SQL 见 WrongQuestionMapper.xml */
+    List<Long> selectQuestionIdsByLibrary(@Param("userId") Long userId,
+                                          @Param("libraryId") Long libraryId);
 }

@@ -103,4 +103,15 @@ public interface QuizService {
      * @return 新会话与第一题
      */
     QuizSessionVO redoAll(Long libraryId, String orderMode);
+
+    /**
+     * 重做错题。
+     * <p>带 sessionId 取「本会话答错且仍在错题库」；不带取「该题库当前错题库」。
+     *
+     * @param libraryId 题库 id
+     * @param sessionId 来源会话 id，可空
+     * @param orderMode SEQUENTIAL / RANDOM，不传默认顺序
+     * @return 新会话与第一题
+     */
+    QuizSessionVO redoWrong(Long libraryId, Long sessionId, String orderMode);
 }

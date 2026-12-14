@@ -243,7 +243,7 @@ public class QuizServiceImpl implements QuizService {
         }
 
         // 6. 新建会话
-        return create(userId, library, target);
+        return create(userId, library, target, prepareAllQuestionIds(libraryId, target));
     }
 
     /** 续答：返回第一道未作答的题，全部答完返回最后一题。 */
@@ -265,13 +265,16 @@ public class QuizServiceImpl implements QuizService {
         return buildSessionVO(session, library, position, true);
     }
 
-    /** 新建：生成顺序快照并返回第一题。 */
-    private QuizSessionVO create(Long userId, Library library, OrderModeEnum target) {
-        // 判空与总数：一次 count 两用
-        int total = questionMapper.countByLibrary(library.getId());
-        if (total == 0) {
+    /**
+     * 新建会话。
+     * <p>questionIds 由调用方按出题顺序准备好，本方法只按顺序写快照。
+     */
+    private QuizSessionVO create(Long userId, Library library, OrderModeEnum target,
+                                 List<Long> questionIds) {
+        if (questionIds.isEmpty()) {
             throw new BaseException(CodeEnum.LIBRARY_EMPTY);
         }
+        int total = questionIds.size();
 
         LocalDateTime now = LocalDateTime.now();
         QuizSession session = QuizSession.builder()
@@ -286,21 +289,11 @@ public class QuizServiceImpl implements QuizService {
             throw new IllegalStateException("创建会话失败");
         }
 
-        // 顺序快照：SEQUENTIAL 按 seq 升序，RANDOM 打乱
-        List<Map<String, Object>> rows = questionMapper.selectSeqByLibrary(library.getId());
-        List<Long> ids = new ArrayList<>(rows.size());
-        for (Map<String, Object> row : rows) {
-            ids.add(((Number) row.get("id")).longValue());
-        }
-        if (target == OrderModeEnum.RANDOM) {
-            Collections.shuffle(ids);
-        }
-
-        List<SessionQuestion> records = new ArrayList<>(ids.size());
-        for (int i = 0; i < ids.size(); i++) {
+        List<SessionQuestion> records = new ArrayList<>(questionIds.size());
+        for (int i = 0; i < questionIds.size(); i++) {
             records.add(SessionQuestion.builder()
                     .sessionId(session.getId())
-                    .questionId(ids.get(i))
+                    .questionId(questionIds.get(i))
                     .position(i + 1)
                     .build());
         }
@@ -310,6 +303,21 @@ public class QuizServiceImpl implements QuizService {
                 session.getId(), library.getId(), total, target.name());
 
         return buildSessionVO(session, library, 1, false);
+    }
+
+    /**
+     * 按题库全量准备题目 id：SEQUENTIAL 保持 seq 升序，RANDOM 打乱。
+     * <p>selectSeqByLibrary 已在 SQL 里按 seq 升序返回。
+     */
+    private List<Long> prepareAllQuestionIds(Long libraryId, OrderModeEnum target) {
+        List<Long> ids = new ArrayList<>();
+        for (Map<String, Object> row : questionMapper.selectSeqByLibrary(libraryId)) {
+            ids.add(((Number) row.get("id")).longValue());
+        }
+        if (target == OrderModeEnum.RANDOM) {
+            Collections.shuffle(ids);
+        }
+        return ids;
     }
 
     /** 组装返回：会话摘要 + 指定位置的题目。 */
@@ -761,7 +769,69 @@ public class QuizServiceImpl implements QuizService {
         }
 
         // 4. 按题库全量新建，判空与组装复用 create
-        return create(userId, library, target);
+        return create(userId, library, target, prepareAllQuestionIds(libraryId, target));
+    }
+
+
+    /** 重做错题：题源按是否传 sessionId 分两种，其余流程与全部重做一致。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public QuizSessionVO redoWrong(Long libraryId, Long sessionId, String orderMode) {
+        // 1. 顺序参数可选
+        OrderModeEnum target = (orderMode == null || orderMode.isBlank())
+                ? OrderModeEnum.SEQUENTIAL
+                : OrderModeEnum.of(orderMode);
+        if (target == null) {
+            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
+        }
+
+        // 2. 查题库并校验归属
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!library.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 取题源；两条 SQL 都按 seq 升序返回，Java 不再排序
+        List<Long> questionIds;
+        if (sessionId != null) {
+            // 结果页入口：校验来源会话
+            QuizSession source = quizSessionMapper.selectById(sessionId);
+            if (source == null) {
+                throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+            }
+            if (!source.getUserId().equals(userId)) {
+                throw new BaseException(CodeEnum.FORBIDDEN);
+            }
+            if (!SessionStatusEnum.ONGOING.getCode().equals(source.getStatus())) {
+                throw new BaseException(CodeEnum.SESSION_FINISHED);
+            }
+            if (!source.getLibraryId().equals(libraryId)) {
+                throw new BaseException(CodeEnum.FORBIDDEN);
+            }
+            // 本会话答错且仍在错题库
+            questionIds = wrongQuestionMapper.selectRedoQuestionIds(userId, sessionId);
+        } else {
+            // 错题本入口：该题库当前错题库
+            questionIds = wrongQuestionMapper.selectQuestionIdsByLibrary(userId, libraryId);
+        }
+
+        // 4. 题源为空：与「题库为空」区分开
+        if (questionIds.isEmpty()) {
+            throw new BaseException(CodeEnum.NO_WRONG_QUESTION);
+        }
+
+        // 5. 结束该用户原有进行中会话，旧流水保留
+        quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
+
+        // 6. 顺序模式下打乱；SEQUENTIAL 直接用 SQL 的 seq 升序
+        if (target == OrderModeEnum.RANDOM) {
+            Collections.shuffle(questionIds);
+        }
+        return create(userId, library, target, questionIds);
     }
 
     /** 组装作答结果；待补答案的题不返回正确答案。 */

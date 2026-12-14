@@ -41,4 +41,25 @@
           and ar.correct = 0
     </select>
 
+    <!-- 结果页重做错题：本会话答错且仍在错题库；按题库 seq 升序，Java 不再排序 -->
+    <select id="selectRedoQuestionIds" resultType="java.lang.Long">
+        select ar.question_id
+        from answer_record ar
+        join wrong_question wq
+          on wq.question_id = ar.question_id and wq.user_id = ar.user_id
+        join question q on q.id = ar.question_id
+        where ar.session_id = #{sessionId}
+          and ar.correct = 0
+        order by q.seq asc
+    </select>
+
+    <!-- 错题本只做错题：该题库当前错题库；按题库 seq 升序 -->
+    <select id="selectQuestionIdsByLibrary" resultType="java.lang.Long">
+        select wq.question_id
+        from wrong_question wq
+        join question q on q.id = wq.question_id
+        where wq.user_id = #{userId} and wq.library_id = #{libraryId}
+        order by q.seq asc
+    </select>
+
 </mapper>
