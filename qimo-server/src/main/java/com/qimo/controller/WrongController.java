@@ -39,6 +39,13 @@ public class WrongController {
         return Result.success();
     }
 
+    /** 7.3 删除单道错题，把该题移出错题库。 */
+    @DeleteMapping("/questions/{questionId}")
+    public Result<Void> removeWrongQuestion(@PathVariable("questionId") Long questionId) {
+        wrongService.removeWrongQuestion(questionId);
+        return Result.success();
+    }
+
     /** 7.4 某题库的错题列表，用于错题本右侧逐题浏览。 */
     @GetMapping("/libraries/{libraryId}/questions")
     public Result<WrongQuestionPageVO> listWrongQuestions(

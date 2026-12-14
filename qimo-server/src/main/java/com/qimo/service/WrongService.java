@@ -38,6 +38,14 @@ public interface WrongService {
     WrongQuestionPageVO getWrongQuestions(Long libraryId, Integer page, Integer size);
 
     /**
+     * 把单道题移出错题库。
+     * 只删错题记录，题目与答题记录保留；幂等，该题已不在错题库时再调仍成功。
+     *
+     * @param questionId 题目 id
+     */
+    void removeWrongQuestion(Long questionId);
+
+    /**
      * 当前用户的错题总数，供侧栏徽标使用。
      *
      * @return 错题条数，一题一条

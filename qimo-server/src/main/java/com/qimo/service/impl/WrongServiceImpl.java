@@ -6,10 +6,12 @@ import com.qimo.common.exception.BaseException;
 import com.qimo.common.result.PageResult;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.LibraryMapper;
+import com.qimo.mapper.QuestionMapper;
 import com.qimo.mapper.WrongQuestionMapper;
 import com.qimo.pojo.dto.LibraryQueryDTO;
 import com.qimo.pojo.dto.WrongQuestionRow;
 import com.qimo.pojo.entity.Library;
+import com.qimo.pojo.entity.Question;
 import com.qimo.pojo.vo.WrongLibraryVO;
 import com.qimo.pojo.vo.WrongQuestionPageVO;
 import com.qimo.pojo.vo.WrongQuestionVO;
@@ -33,6 +35,9 @@ public class WrongServiceImpl implements WrongService {
     /** 错题分页的每页条数默认值与上限 */
     private static final int DEFAULT_PAGE_SIZE = 100;
     private static final int MAX_PAGE_SIZE = 100;
+
+    @Autowired
+    private QuestionMapper questionMapper;
 
     @Autowired
     private WrongQuestionMapper wrongQuestionMapper;
@@ -99,6 +104,36 @@ public class WrongServiceImpl implements WrongService {
                 UserContext.getUserId(), libraryId);
         log.info("清空错题库，libraryId={}，删除 {} 条", libraryId, deleted);
     }
+
+    // ==================== 7.3 删除单道错题 ====================
+
+    /** 把单道题移出错题库；题目与答题记录保留。 */
+    @Override
+    public void removeWrongQuestion(Long questionId) {
+        // 1. 查题目，不存在直接 A0204
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) {
+            throw new BaseException(CodeEnum.QUESTION_NOT_FOUND);
+        }
+
+        // 2. 查所属题库，判归属；题库已删的孤儿题目直接清理，不报错
+        Library library = libraryMapper.selectById(question.getLibraryId());
+        if (library == null) {
+            log.warn("移出孤儿错题，questionId={}，libraryId={}",
+                    questionId, question.getLibraryId());
+            wrongQuestionMapper.deleteByUserAndQuestion(UserContext.getUserId(), questionId);
+            return;
+        }
+        if (!library.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 只删错题记录；删除行数不参与判断，幂等
+        int deleted = wrongQuestionMapper.deleteByUserAndQuestion(
+                UserContext.getUserId(), questionId);
+        log.info("移出错题，questionId={}，删除 {} 条", questionId, deleted);
+    }
+
 
     // ==================== 7.4 某题库的错题列表 ====================
 
