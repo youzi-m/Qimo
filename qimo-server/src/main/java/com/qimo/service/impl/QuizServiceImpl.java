@@ -1,9 +1,9 @@
 package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
-import com.qimo.common.util.AnswerUtil;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
+import com.qimo.common.util.AnswerUtil;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.AnswerRecordMapper;
 import com.qimo.mapper.LibraryMapper;
@@ -19,16 +19,16 @@ import com.qimo.pojo.entity.QuizSession;
 import com.qimo.pojo.entity.SessionQuestion;
 import com.qimo.pojo.entity.WrongQuestion;
 import com.qimo.pojo.enums.OrderModeEnum;
+import com.qimo.pojo.enums.QuestionStateEnum;
 import com.qimo.pojo.enums.SessionStatusEnum;
 import com.qimo.pojo.vo.ActiveSessionVO;
 import com.qimo.pojo.vo.AnswerResultVO;
 import com.qimo.pojo.vo.OrderSwitchVO;
-import com.qimo.pojo.enums.QuestionStateEnum;
 import com.qimo.pojo.vo.QuizItemVO;
 import com.qimo.pojo.vo.QuizItemsVO;
-import com.qimo.pojo.vo.QuizResultVO;
 import com.qimo.pojo.vo.QuizQuestionPageVO;
 import com.qimo.pojo.vo.QuizQuestionVO;
+import com.qimo.pojo.vo.QuizResultVO;
 import com.qimo.pojo.vo.QuizSessionVO;
 import com.qimo.service.QuizService;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +48,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** 刷题业务实现。 */
+/**
+ * 刷题业务实现。
+ * <p>方法按接口编号排列：6.0 ～ 6.10；抽离的私有方法统一放在末尾。
+ */
 @Slf4j
 @Service
 public class QuizServiceImpl implements QuizService {
@@ -70,6 +73,48 @@ public class QuizServiceImpl implements QuizService {
 
     @Autowired
     private WrongQuestionMapper wrongQuestionMapper;
+
+    // ==================== 6.0 查询进行中会话 ====================
+
+    /** 查当前用户的进行中会话；题库已删时按无会话处理。 */
+    @Override
+    public ActiveSessionVO getActiveSession() {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BaseException(CodeEnum.UNAUTHORIZED);
+        }
+        QuizSession session = quizSessionMapper.selectOngoingByUser(userId);
+        if (session == null) {
+            return null;
+        }
+
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            // 题库已删但会话还在，属于异常数据；不阻断，按无会话返回
+            log.warn("进行中会话指向的题库已不存在，sessionId={}，libraryId={}",
+                    session.getId(), session.getLibraryId());
+            return null;
+        }
+
+        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(session.getId());
+        Set<Long> answered = new HashSet<>(
+                answerRecordMapper.selectAnsweredQuestionIds(session.getId()));
+        Integer position = firstUnansweredPosition(records, answered);
+        if (position == null && !records.isEmpty()) {
+            position = records.get(records.size() - 1).getPosition();
+        }
+
+        return ActiveSessionVO.builder()
+                .sessionId(session.getId())
+                .libraryId(library.getId())
+                .libraryTitle(library.getTitle())
+                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
+                .total(session.getTotal())
+                .currentPosition(position)
+                .build();
+    }
+
+    // ==================== 6.1 切换出题顺序 ====================
 
     /**
      * 切换出题顺序。
@@ -105,7 +150,7 @@ public class QuizServiceImpl implements QuizService {
         if (target.getCode().equals(session.getOrderMode())) {
             return OrderSwitchVO.builder()
                     .orderMode(target.name())
-                    .nextPosition(nextPosition(records, answered))
+                    .nextPosition(firstUnansweredPosition(records, answered))
                     .build();
         }
 
@@ -171,38 +216,11 @@ public class QuizServiceImpl implements QuizService {
 
         return OrderSwitchVO.builder()
                 .orderMode(target.name())
-                .nextPosition(nextPosition(after, answered))
+                .nextPosition(firstUnansweredPosition(after, answered))
                 .build();
     }
 
-    /** 取未作答题目在题库里的原始题号，用于顺序模式排序。 */
-    private Map<Long, Integer> loadSeq(List<SessionQuestion> records) {
-        Map<Long, Integer> seqOf = new HashMap<>();
-        if (records.isEmpty()) {
-            return seqOf;
-        }
-        List<Long> ids = new ArrayList<>(records.size());
-        for (SessionQuestion record : records) {
-            ids.add(record.getQuestionId());
-        }
-        for (Map<String, Object> row : questionMapper.selectSeqByIds(ids)) {
-            seqOf.put(((Number) row.get("id")).longValue(),
-                    ((Number) row.get("seq")).intValue());
-        }
-        return seqOf;
-    }
-
-    /** 第一道未作答的 position；全部答完返回 null。 */
-    private Integer nextPosition(List<SessionQuestion> records, Set<Long> answered) {
-        Integer next = null;
-        for (SessionQuestion record : records) {
-            if (!answered.contains(record.getQuestionId())
-                    && (next == null || record.getPosition() < next)) {
-                next = record.getPosition();
-            }
-        }
-        return next;
-    }
+    // ==================== 6.2 开始、继续 ====================
 
     /**
      * 开始或继续刷题。
@@ -246,14 +264,423 @@ public class QuizServiceImpl implements QuizService {
         return create(userId, library, target, prepareAllQuestionIds(libraryId, target));
     }
 
+    // ==================== 6.3 全部重做 ====================
+
+    /**
+     * 全部重做：结束旧会话后按题库全量新建。
+     * <p>与 6.2 的区别只在「无条件结束旧会话」，题源与组装完全复用 create。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public QuizSessionVO redoAll(Long libraryId, String orderMode) {
+        // 1. 顺序参数可选，不传默认顺序
+        OrderModeEnum target = resolveOrderMode(orderMode);
+        if (target == null) {
+            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
+        }
+
+        // 2. 查题库并校验归属
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!library.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 无条件结束该用户原有进行中会话，旧流水保留
+        int finished = quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
+        if (finished > 0) {
+            log.info("全部重做，结束旧会话 {} 个，libraryId={}", finished, libraryId);
+        }
+
+        // 4. 按题库全量新建，判空与组装复用 create
+        return create(userId, library, target, prepareAllQuestionIds(libraryId, target));
+    }
+
+    // ==================== 6.4 重做错题 ====================
+
+    /** 重做错题：题源按是否传 sessionId 分两种，其余流程与全部重做一致。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public QuizSessionVO redoWrong(Long libraryId, Long sessionId, String orderMode) {
+        // 1. 顺序参数可选
+        OrderModeEnum target = resolveOrderMode(orderMode);
+        if (target == null) {
+            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
+        }
+
+        // 2. 查题库并校验归属
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!library.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 取题源；两条 SQL 都按 seq 升序返回，Java 不再排序
+        List<Long> questionIds;
+        if (sessionId != null) {
+            // 结果页入口：校验来源会话
+            QuizSession source = quizSessionMapper.selectById(sessionId);
+            if (source == null) {
+                throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+            }
+            if (!source.getUserId().equals(userId)) {
+                throw new BaseException(CodeEnum.FORBIDDEN);
+            }
+            if (!SessionStatusEnum.ONGOING.getCode().equals(source.getStatus())) {
+                throw new BaseException(CodeEnum.SESSION_FINISHED);
+            }
+            if (!source.getLibraryId().equals(libraryId)) {
+                throw new BaseException(CodeEnum.FORBIDDEN);
+            }
+            // 本会话答错且仍在错题库
+            questionIds = wrongQuestionMapper.selectRedoQuestionIds(userId, sessionId);
+        } else {
+            // 错题本入口：该题库当前错题库
+            questionIds = wrongQuestionMapper.selectQuestionIdsByLibrary(userId, libraryId);
+        }
+
+        // 4. 题源为空：与「题库为空」区分开
+        if (questionIds.isEmpty()) {
+            throw new BaseException(CodeEnum.NO_WRONG_QUESTION);
+        }
+
+        // 5. 结束该用户原有进行中会话，旧流水保留
+        quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
+
+        // 6. 随机模式打乱；顺序模式直接用 SQL 的 seq 升序
+        if (target == OrderModeEnum.RANDOM) {
+            Collections.shuffle(questionIds);
+        }
+        return create(userId, library, target, questionIds);
+    }
+
+    // ==================== 6.5 会话详情 ====================
+
+    /**
+     * 查会话详情。
+     * <p>只读接口，不加事务；刷新页面和「返回刷题」都用它，避免误开新局。
+     */
+    @Override
+    public QuizSessionVO getSessionDetail(Long sessionId) {
+        // 1. 查会话
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+
+        // 2. 判归属
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 3. 判状态：已结束的会话不返回数据
+        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
+            throw new BaseException(CodeEnum.SESSION_FINISHED);
+        }
+
+        // 4. 查题库：页面标题要用；题库已删说明数据异常
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+
+        // 5. 算当前题号：第一道未作答，全答完取最后一题
+        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(sessionId);
+        Set<Long> answered = new HashSet<>(
+                answerRecordMapper.selectAnsweredQuestionIds(sessionId));
+        Integer position = firstUnansweredPosition(records, answered);
+        if (position == null && !records.isEmpty()) {
+            position = records.get(records.size() - 1).getPosition();
+        }
+        if (position == null) {
+            throw new BaseException(CodeEnum.LIBRARY_EMPTY);
+        }
+
+        // 6. resumed 传 null 表示没有创建语义
+        return buildSessionVO(session, library, position, null);
+    }
+
+    // ==================== 6.6 提交作答 ====================
+
+    /**
+     * 提交作答。
+     * <p>答错不是错误：一律正常返回，对错看 correct。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AnswerResultVO submitAnswer(Long sessionId, SubmitAnswerDTO dto) {
+        // 1. 查会话并校验
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!session.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
+            throw new BaseException(CodeEnum.SESSION_FINISHED);
+        }
+
+        // 2. 校验题目属于本次会话
+        Long questionId = dto.getQuestionId();
+        if (sessionQuestionMapper.selectBySessionAndQuestion(sessionId, questionId) == null) {
+            throw new BaseException(CodeEnum.QUESTION_NOT_IN_SESSION);
+        }
+
+        // 3. 答案只允许字母与分隔符，出现其他字符说明传了脏数据
+        if (!AnswerUtil.isLegal(dto.getUserAnswer())) {
+            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+        }
+        String userAnswer = AnswerUtil.normalize(dto.getUserAnswer());
+        if (userAnswer == null) {
+            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+        }
+
+        // 4. 已作答过则直接返回首次结果，不产生新记录
+        AnswerRecord existing = answerRecordMapper.selectBySessionAndQuestion(sessionId, questionId);
+        if (existing != null) {
+            return buildAnswerResult(existing, loadQuestion(questionId));
+        }
+
+        // 5. 查题目拿标准答案
+        Question question = loadQuestion(questionId);
+
+        // 6. 判分：待补答案的题不判分
+        boolean judgeable = question.getAnswer() != null;
+        Boolean correct = judgeable
+                ? AnswerUtil.judge(userAnswer, question.getAnswer())
+                : null;
+
+        // 7. 落答题记录；并发重复提交时返回首次结果
+        LocalDateTime now = LocalDateTime.now();
+        AnswerRecord record = AnswerRecord.builder()
+                .sessionId(sessionId)
+                .userId(userId)
+                .libraryId(session.getLibraryId())
+                .questionId(questionId)
+                .userAnswer(userAnswer)
+                .correct(correct)
+                .createTime(now)
+                .updateTime(now)
+                .build();
+        try {
+            if (answerRecordMapper.insert(record) != 1) {
+                throw new IllegalStateException("答题记录写入失败，questionId=" + questionId);
+            }
+        } catch (DuplicateKeyException ex) {
+            // 并发下已被另一请求写入，返回首次结果，不重复计分
+            AnswerRecord first = answerRecordMapper.selectBySessionAndQuestion(
+                    sessionId, questionId);
+            if (first == null) {
+                throw ex;
+            }
+            return buildAnswerResult(first, question);
+        }
+
+        // 8. 同步错题库：判对移出，判错收录；未判分两者都不动
+        if (Boolean.TRUE.equals(correct)) {
+            wrongQuestionMapper.deleteByUserAndQuestion(userId, questionId);
+        } else if (Boolean.FALSE.equals(correct)) {
+            wrongQuestionMapper.upsert(WrongQuestion.builder()
+                    .userId(userId)
+                    .libraryId(session.getLibraryId())
+                    .questionId(questionId)
+                    .lastAnswer(userAnswer)
+                    .lastWrongTime(now)
+                    .createTime(now)
+                    .build());
+        }
+
+        return buildAnswerResult(record, question);
+    }
+
+    // ==================== 6.7 取题 ====================
+
+    /** 取指定位置的题；不校验会话状态，回看也要能取到。 */
+    @Override
+    public QuizQuestionPageVO getQuestionAt(Long sessionId, Integer position) {
+        // 1. 查会话并校验归属
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 按位置查顺序记录，查不到说明越界
+        if (sessionQuestionMapper.selectBySessionAndPosition(sessionId, position) == null) {
+            throw new BaseException(CodeEnum.POSITION_OUT_OF_RANGE);
+        }
+
+        // 3. 查题库，只需要标题
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+
+        // 4. 题目与作答状态复用 buildQuestion，与 6.2 / 6.5 口径一致
+        return QuizQuestionPageVO.builder()
+                .libraryTitle(library.getTitle())
+                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
+                .total(session.getTotal())
+                .question(buildQuestion(sessionId, position))
+                .build();
+    }
+
+    // ==================== 6.8 题号面板 ====================
+
+    /** 题号面板：两次查询组装全部格子，避免逐题 N+1。 */
+    @Override
+    public QuizItemsVO getSessionItems(Long sessionId) {
+        // 1. 查会话并校验归属；不校验状态，回看也要能打开面板
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 一次取出每个位置的题目
+        List<Map<String, Object>> rows = questionMapper.selectPositionWithQuestion(sessionId);
+
+        // 3. 一次取出作答结果，按 questionId 建索引
+        Set<Long> answered = new HashSet<>();
+        Map<Long, Boolean> correctOf = new HashMap<>();
+        for (AnswerRecord record : answerRecordMapper.selectBySession(sessionId)) {
+            answered.add(record.getQuestionId());
+            correctOf.put(record.getQuestionId(), record.getCorrect());
+        }
+
+        // 4. 组装格子：先判答没答，再判未判分，最后判对错
+        List<QuizItemVO> items = new ArrayList<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            Long questionId = ((Number) row.get("questionId")).longValue();
+            String answer = (String) row.get("answer");
+
+            String state;
+            if (!answered.contains(questionId)) {
+                state = QuestionStateEnum.UNANSWERED.name();
+            } else if (correctOf.get(questionId) == null) {
+                state = QuestionStateEnum.UNJUDGED.name();
+            } else if (Boolean.TRUE.equals(correctOf.get(questionId))) {
+                state = QuestionStateEnum.CORRECT.name();
+            } else {
+                state = QuestionStateEnum.WRONG.name();
+            }
+
+            items.add(QuizItemVO.builder()
+                    .position(((Number) row.get("position")).intValue())
+                    .state(state)
+                    .multiple(isMultiple(answer))
+                    .build());
+        }
+
+        return QuizItemsVO.builder()
+                .total(items.size())
+                .items(items)
+                .build();
+    }
+
+    // ==================== 6.9 结果 ====================
+
+    /** 结果页统计；不校验会话状态，进行中也能看。 */
+    @Override
+    public QuizResultVO getSessionResult(Long sessionId) {
+        // 1. 查会话并校验归属
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        Long userId = UserContext.getUserId();
+        if (!session.getUserId().equals(userId)) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 查题库，取标题
+        Library library = libraryMapper.selectById(session.getLibraryId());
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+
+        // 3. 四个统计量
+        int total = session.getTotal();
+        int correctCount = answerRecordMapper.countCorrectBySession(sessionId);
+        int wrongCount = answerRecordMapper.countWrongBySession(sessionId);
+        int unjudgedCount = questionMapper.countUnjudgedBySession(sessionId);
+        int redoWrongCount = wrongQuestionMapper.countRedoWrong(userId, sessionId);
+
+        // 4. 正确率：分母剔除待补答案题，未作答按 0 分计
+        int denominator = total - unjudgedCount;
+        int accuracy = denominator <= 0
+                ? 0
+                : (int) Math.round(correctCount * 100.0 / denominator);
+
+        return QuizResultVO.builder()
+                .sessionId(sessionId)
+                .libraryId(library.getId())
+                .libraryTitle(library.getTitle())
+                .total(total)
+                .correctCount(correctCount)
+                .wrongCount(wrongCount)
+                .redoWrongCount(redoWrongCount)
+                .unjudgedCount(unjudgedCount)
+                .accuracy(accuracy)
+                .createTime(session.getCreateTime()
+                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
+                .build();
+    }
+
+    // ==================== 6.10 结束练习 ====================
+
+    /** 结束会话；幂等，已结束也返回成功。 */
+    @Override
+    public void finishSession(Long sessionId) {
+        // 1. 查会话并校验归属
+        QuizSession session = quizSessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
+        }
+        if (!session.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 已结束直接返回，保证幂等
+        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
+            log.info("会话已结束，跳过，sessionId={}", sessionId);
+            return;
+        }
+
+        // 3. 只改进行中的；并发下改到 0 行也算成功
+        if (quizSessionMapper.finishById(sessionId, LocalDateTime.now()) != 1) {
+            log.info("会话已被并发结束，sessionId={}", sessionId);
+        }
+    }
+
+    // ==================== 私有方法 ====================
+
+    /** 顺序参数可空：不传按顺序处理，传了则解析，非法返回 null。 */
+    private OrderModeEnum resolveOrderMode(String orderMode) {
+        if (orderMode == null || orderMode.isBlank()) {
+            return OrderModeEnum.SEQUENTIAL;
+        }
+        return OrderModeEnum.of(orderMode);
+    }
+
     /** 续答：返回第一道未作答的题，全部答完返回最后一题。 */
     private QuizSessionVO resume(QuizSession session, Library library) {
-        // 1. 查会话内所有题目顺序
         List<SessionQuestion> records = sessionQuestionMapper.selectBySession(session.getId());
-        // 2. 查记录内所有题目已作答的题目 id
         Set<Long> answered = new HashSet<>(
                 answerRecordMapper.selectAnsweredQuestionIds(session.getId()));
-        // 3. 查会话内第一道未作答的题的位置；全部答完返回 null
+
         Integer position = firstUnansweredPosition(records, answered);
         if (position == null && !records.isEmpty()) {
             position = records.get(records.size() - 1).getPosition();
@@ -370,11 +797,27 @@ public class QuizServiceImpl implements QuizService {
                 .build();
     }
 
-    /**
-     * 推导是否多选：答案含逗号即为多选，其余一律单选。
-     * <p>待补答案的题（answer 为 null）按单选处理；补上答案后自动变为多选。
-     * <p>不单独入库，刷题页与题号面板口径一致。
-     */
+    /** 组装作答结果；待补答案的题不返回正确答案。 */
+    private AnswerResultVO buildAnswerResult(AnswerRecord record, Question question) {
+        boolean judgeable = question.getAnswer() != null;
+        return AnswerResultVO.builder()
+                .judgeable(judgeable)
+                .correct(record.getCorrect())
+                .userAnswer(record.getUserAnswer())
+                .standardAnswer(judgeable ? question.getAnswer() : null)
+                .build();
+    }
+
+    /** 按 id 查题目，查不到说明数据异常。 */
+    private Question loadQuestion(Long questionId) {
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) {
+            throw new BaseException(CodeEnum.DATA_INCONSISTENT);
+        }
+        return question;
+    }
+
+    /** 推导是否多选：答案含逗号即为多选，其余一律单选。 */
     private boolean isMultiple(String answer) {
         return answer != null && answer.contains(",");
     }
@@ -391,457 +834,20 @@ public class QuizServiceImpl implements QuizService {
         return next;
     }
 
-    /** 查当前用户的进行中会话；题库已删时按无会话处理。 */
-    @Override
-    public ActiveSessionVO getActiveSession() {
-        Long userId = UserContext.getUserId();
-        if (userId == null) {
-            throw new BaseException(CodeEnum.UNAUTHORIZED);
+    /** 取题目在题库里的原始题号，用于顺序模式排序。 */
+    private Map<Long, Integer> loadSeq(List<SessionQuestion> records) {
+        Map<Long, Integer> seqOf = new HashMap<>();
+        if (records.isEmpty()) {
+            return seqOf;
         }
-        QuizSession session = quizSessionMapper.selectOngoingByUser(userId);
-        if (session == null) {
-            return null;
+        List<Long> ids = new ArrayList<>(records.size());
+        for (SessionQuestion record : records) {
+            ids.add(record.getQuestionId());
         }
-
-        Library library = libraryMapper.selectById(session.getLibraryId());
-        if (library == null) {
-            // 题库已删但会话还在，属于异常数据；不阻断，按无会话返回
-            log.warn("进行中会话指向的题库已不存在，sessionId={}，libraryId={}",
-                    session.getId(), session.getLibraryId());
-            return null;
+        for (Map<String, Object> row : questionMapper.selectSeqByIds(ids)) {
+            seqOf.put(((Number) row.get("id")).longValue(),
+                    ((Number) row.get("seq")).intValue());
         }
-
-        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(session.getId());
-        Set<Long> answered = new HashSet<>(
-                answerRecordMapper.selectAnsweredQuestionIds(session.getId()));
-        Integer position = firstUnansweredPosition(records, answered);
-        if (position == null && !records.isEmpty()) {
-            position = records.get(records.size() - 1).getPosition();
-        }
-
-        return ActiveSessionVO.builder()
-                .sessionId(session.getId())
-                .libraryId(library.getId())
-                .libraryTitle(library.getTitle())
-                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
-                .total(session.getTotal())
-                .currentPosition(position)
-                .build();
-    }
-
-    /**
-     * 查会话详情。
-     * <p>只读接口，不加事务；刷新页面和「返回刷题」都用它，避免误开新局。
-     */
-    @Override
-    public QuizSessionVO getSessionDetail(Long sessionId) {
-        // 1. 查会话
-        QuizSession session = quizSessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-        }
-
-        // 2. 判归属
-        if (!session.getUserId().equals(UserContext.getUserId())) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 3. 判状态：已结束的会话不返回数据
-        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
-            throw new BaseException(CodeEnum.SESSION_FINISHED);
-        }
-
-        // 4. 查题库：页面标题要用；题库已删说明数据异常
-        Library library = libraryMapper.selectById(session.getLibraryId());
-        if (library == null) {
-            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
-        }
-
-        // 5. 算当前题号：第一道未作答，全答完取最后一题
-        List<SessionQuestion> records = sessionQuestionMapper.selectBySession(sessionId);
-        Set<Long> answered = new HashSet<>(
-                answerRecordMapper.selectAnsweredQuestionIds(sessionId));
-        Integer position = firstUnansweredPosition(records, answered);
-        if (position == null && !records.isEmpty()) {
-            position = records.get(records.size() - 1).getPosition();
-        }
-        if (position == null) {
-            throw new BaseException(CodeEnum.LIBRARY_EMPTY);
-        }
-
-        // 6. 复用 6.2 的组装方法；resumed 传 null 表示没有创建语义
-        return buildSessionVO(session, library, position, null);
-    }
-
-    /**
-     * 提交作答。
-     * <p>答错不是错误：一律正常返回，对错看 correct。
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public AnswerResultVO submitAnswer(Long sessionId, SubmitAnswerDTO submitAnswer) {
-        // 1. 查会话并校验
-        QuizSession session = quizSessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-        }
-        //拿到当前用户id
-        Long userId = UserContext.getUserId();
-        if (!session.getUserId().equals(userId)) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
-            throw new BaseException(CodeEnum.SESSION_FINISHED);
-        }
-
-        // 2. 校验题目属于本次会话
-        Long questionId = submitAnswer.getQuestionId();
-        if (sessionQuestionMapper.selectBySessionAndQuestion(sessionId, questionId) == null) {
-            throw new BaseException(CodeEnum.QUESTION_NOT_IN_SESSION);
-        }
-
-        // 3. 答案只允许字母与分隔符，出现其他字符说明传了脏数据
-        if (!AnswerUtil.isLegal(submitAnswer.getUserAnswer())) {
-            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
-        }
-        String userAnswer = AnswerUtil.normalize(submitAnswer.getUserAnswer());
-        if (userAnswer == null) {
-            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
-        }
-
-        // 4. 已作答过则直接返回首次结果，不产生新记录
-        AnswerRecord existing = answerRecordMapper.selectBySessionAndQuestion(sessionId, questionId);
-        if (existing != null) {
-            return buildAnswerResult(existing, loadQuestion(questionId));
-        }
-
-        // 5. 查题目拿标准答案
-        Question question = loadQuestion(questionId);
-
-        // 6. 判分：待补答案的题不判分
-        boolean judgeable = question.getAnswer() != null;
-        Boolean correct = judgeable
-                ? AnswerUtil.judge(userAnswer, question.getAnswer())
-                : null;
-
-        // 7. 落答题记录；并发重复提交时返回首次结果
-        LocalDateTime now = LocalDateTime.now();
-        AnswerRecord record = AnswerRecord.builder()
-                .sessionId(sessionId)
-                .userId(userId)
-                .libraryId(session.getLibraryId())
-                .questionId(questionId)
-                .userAnswer(userAnswer)
-                .correct(correct)
-                .createTime(now)
-                .updateTime(now)
-                .build();
-        try {
-            if (answerRecordMapper.insert(record) != 1) {
-                throw new IllegalStateException("答题记录写入失败，questionId=" + questionId);
-            }
-        } catch (DuplicateKeyException ex) {
-            // 并发下已被另一请求写入，返回首次结果，不重复计分
-            AnswerRecord first = answerRecordMapper.selectBySessionAndQuestion(
-                    sessionId, questionId);
-            if (first == null) {
-                throw ex;
-            }
-            return buildAnswerResult(first, question);
-        }
-
-        // 8. 同步错题库：判对移出，判错收录；未判分两者都不动
-        if (Boolean.TRUE.equals(correct)) {
-            wrongQuestionMapper.deleteByUserAndQuestion(userId, questionId);
-        } else if (Boolean.FALSE.equals(correct)) {
-            wrongQuestionMapper.upsert(WrongQuestion.builder()
-                    .userId(userId)
-                    .libraryId(session.getLibraryId())
-                    .questionId(questionId)
-                    .lastAnswer(userAnswer)
-                    .lastWrongTime(now)
-                    .createTime(now)
-                    .build());
-        }
-
-        return buildAnswerResult(record, question);
-    }
-
-    /** 按 题目id 查题目，查不到说明数据异常。 */
-    private Question loadQuestion(Long questionId) {
-        Question question = questionMapper.selectById(questionId);
-        if (question == null) {
-            throw new BaseException(CodeEnum.DATA_INCONSISTENT);
-        }
-        return question;
-    }
-
-
-    /** 取指定位置的题；不校验会话状态，回看也要能取到。 */
-    @Override
-    public QuizQuestionPageVO getQuestionAt(Long sessionId, Integer position) {
-        // 1. 查会话并校验归属
-        QuizSession session = quizSessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-        }
-        if (!session.getUserId().equals(UserContext.getUserId())) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 2. 按位置查顺序记录，查不到说明越界
-        if (sessionQuestionMapper.selectBySessionAndPosition(sessionId, position) == null) {
-            throw new BaseException(CodeEnum.POSITION_OUT_OF_RANGE);
-        }
-
-        // 3. 查题库，只需要标题
-        Library library = libraryMapper.selectById(session.getLibraryId());
-        if (library == null) {
-            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
-        }
-
-        // 4. 题目与作答状态复用 buildQuestion，与 6.2 / 6.5 口径一致
-        return QuizQuestionPageVO.builder()
-                .libraryTitle(library.getTitle())
-                .orderMode(OrderModeEnum.of(session.getOrderMode()).name())
-                .total(session.getTotal())
-                .question(buildQuestion(sessionId, position))
-                .build();
-    }
-
-
-    /** 题号面板：两次查询组装全部格子，避免逐题 N+1。 */
-    @Override
-    public QuizItemsVO getSessionItems(Long sessionId) {
-        // 1. 查会话并校验归属；不校验状态，回看也要能打开面板
-        QuizSession session = quizSessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-        }
-        if (!session.getUserId().equals(UserContext.getUserId())) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 2. 一次取出每个位置的题目
-        List<Map<String, Object>> rows = questionMapper.selectPositionWithQuestion(sessionId);
-
-        // 3. 一次取出作答结果，按 questionId 建索引
-        Set<Long> answered = new HashSet<>();
-        Map<Long, Boolean> correctOf = new HashMap<>();
-        for (AnswerRecord record : answerRecordMapper.selectBySession(sessionId)) {
-            answered.add(record.getQuestionId());
-            correctOf.put(record.getQuestionId(), record.getCorrect());
-        }
-
-        // 4. 组装格子：先判答没答，再判未判分，最后判对错
-        List<QuizItemVO> items = new ArrayList<>(rows.size());
-        for (Map<String, Object> row : rows) {
-            Long questionId = ((Number) row.get("questionId")).longValue();
-            String answer = (String) row.get("answer");
-
-            String state;
-            if (!answered.contains(questionId)) {
-                state = QuestionStateEnum.UNANSWERED.name();  // 未答
-            } else if (correctOf.get(questionId) == null) {
-                state = QuestionStateEnum.UNJUDGED.name(); // 未判分
-            } else if (Boolean.TRUE.equals(correctOf.get(questionId))) {
-                state = QuestionStateEnum.CORRECT.name(); // 对
-            } else {
-                state = QuestionStateEnum.WRONG.name(); // 错
-            }
-
-            items.add(QuizItemVO.builder()
-                    .position(((Number) row.get("position")).intValue())
-                    .state(state)
-                    .multiple(isMultiple(answer))
-                    .build());
-        }
-
-        return QuizItemsVO.builder()
-                .total(items.size())
-                .items(items)
-                .build();
-    }
-
-
-    /** 结果页统计；不校验会话状态，进行中也能看。 */
-    @Override
-    public QuizResultVO getSessionResult(Long sessionId) {
-        // 1. 查会话并校验归属
-        QuizSession session = quizSessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-        }
-        Long userId = UserContext.getUserId();
-        if (!session.getUserId().equals(userId)) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 2. 查题库，取标题
-        Library library = libraryMapper.selectById(session.getLibraryId());
-        if (library == null) {
-            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
-        }
-
-        // 3. 四个统计量
-        int total = session.getTotal();
-        int correctCount = answerRecordMapper.countCorrectBySession(sessionId);
-        int wrongCount = answerRecordMapper.countWrongBySession(sessionId);
-        int unjudgedCount = questionMapper.countUnjudgedBySession(sessionId);
-        int redoWrongCount = wrongQuestionMapper.countRedoWrong(userId, sessionId);
-
-        // 4. 正确率：分母剔除待补答案题，未作答按 0 分计
-        int denominator = total - unjudgedCount;
-        int accuracy = denominator <= 0
-                ? 0
-                : (int) Math.round(correctCount * 100.0 / denominator);
-
-        return QuizResultVO.builder()
-                .sessionId(sessionId)
-                .libraryId(library.getId())
-                .libraryTitle(library.getTitle())
-                .total(total)
-                .correctCount(correctCount)
-                .wrongCount(wrongCount)
-                .redoWrongCount(redoWrongCount)
-                .unjudgedCount(unjudgedCount)
-                .accuracy(accuracy)
-                .createTime(session.getCreateTime()
-                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
-                .build();
-    }
-
-
-    /** 结束会话；幂等，已结束也返回成功。 */
-    @Override
-    public void finishSession(Long sessionId) {
-        // 1. 查会话并校验归属
-        QuizSession session = quizSessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-        }
-        if (!session.getUserId().equals(UserContext.getUserId())) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 2. 已结束直接返回，保证幂等
-        if (!SessionStatusEnum.ONGOING.getCode().equals(session.getStatus())) {
-            log.info("会话已结束，跳过，sessionId={}", sessionId);
-            return;
-        }
-
-        // 3. 只改进行中的；并发下改到 0 行也算成功
-        if (quizSessionMapper.finishById(sessionId, LocalDateTime.now()) != 1) {
-            log.info("会话已被并发结束，sessionId={}", sessionId);
-        }
-    }
-
-
-    /**
-     * 全部重做：结束旧会话后按题库全量新建。
-     * <p>与 6.2 的区别只在「无条件结束旧会话」，题源与组装完全复用 create。
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public QuizSessionVO redoAll(Long libraryId, String orderMode) {
-        // 1. 顺序参数可选，不传默认顺序
-        OrderModeEnum target = (orderMode == null || orderMode.isBlank())
-                ? OrderModeEnum.SEQUENTIAL
-                : OrderModeEnum.of(orderMode);
-        if (target == null) {
-            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
-        }
-
-        // 2. 查题库并校验归属
-        Library library = libraryMapper.selectById(libraryId);
-        if (library == null) {
-            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
-        }
-        Long userId = UserContext.getUserId();
-        if (!library.getUserId().equals(userId)) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 3. 无条件结束该用户原有进行中会话，旧流水保留
-        int finished = quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
-        if (finished > 0) {
-            log.info("全部重做，结束旧会话 {} 个，libraryId={}", finished, libraryId);
-        }
-
-        // 4. 按题库全量新建，判空与组装复用 create
-        return create(userId, library, target, prepareAllQuestionIds(libraryId, target));
-    }
-
-
-    /** 重做错题：题源按是否传 sessionId 分两种，其余流程与全部重做一致。 */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public QuizSessionVO redoWrong(Long libraryId, Long sessionId, String orderMode) {
-        // 1. 顺序参数可选
-        OrderModeEnum target = (orderMode == null || orderMode.isBlank())
-                ? OrderModeEnum.SEQUENTIAL
-                : OrderModeEnum.of(orderMode);
-        if (target == null) {
-            throw new BaseException(CodeEnum.ORDER_MODE_INVALID);
-        }
-
-        // 2. 查题库并校验归属
-        Library library = libraryMapper.selectById(libraryId);
-        if (library == null) {
-            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
-        }
-        Long userId = UserContext.getUserId();
-        if (!library.getUserId().equals(userId)) {
-            throw new BaseException(CodeEnum.FORBIDDEN);
-        }
-
-        // 3. 取题源；两条 SQL 都按 seq 升序返回，Java 不再排序
-        List<Long> questionIds;
-        if (sessionId != null) {
-            // 结果页入口：校验来源会话
-            QuizSession source = quizSessionMapper.selectById(sessionId);
-            if (source == null) {
-                throw new BaseException(CodeEnum.SESSION_NOT_FOUND);
-            }
-            if (!source.getUserId().equals(userId)) {
-                throw new BaseException(CodeEnum.FORBIDDEN);
-            }
-            if (!SessionStatusEnum.ONGOING.getCode().equals(source.getStatus())) {
-                throw new BaseException(CodeEnum.SESSION_FINISHED);
-            }
-            if (!source.getLibraryId().equals(libraryId)) {
-                throw new BaseException(CodeEnum.FORBIDDEN);
-            }
-            // 本会话答错且仍在错题库
-            questionIds = wrongQuestionMapper.selectRedoQuestionIds(userId, sessionId);
-        } else {
-            // 错题本入口：该题库当前错题库
-            questionIds = wrongQuestionMapper.selectQuestionIdsByLibrary(userId, libraryId);
-        }
-
-        // 4. 题源为空：与「题库为空」区分开
-        if (questionIds.isEmpty()) {
-            throw new BaseException(CodeEnum.NO_WRONG_QUESTION);
-        }
-
-        // 5. 结束该用户原有进行中会话，旧流水保留
-        quizSessionMapper.finishOngoingByUser(userId, LocalDateTime.now());
-
-        // 6. 顺序模式下打乱；SEQUENTIAL 直接用 SQL 的 seq 升序
-        if (target == OrderModeEnum.RANDOM) {
-            Collections.shuffle(questionIds);
-        }
-        return create(userId, library, target, questionIds);
-    }
-
-    /** 组装作答结果；待补答案的题不返回正确答案。 */
-    private AnswerResultVO buildAnswerResult(AnswerRecord record, Question question) {
-        boolean judgeable = question.getAnswer() != null;
-        return AnswerResultVO.builder()
-                .judgeable(judgeable)
-                .correct(record.getCorrect())
-                .userAnswer(record.getUserAnswer())
-                .standardAnswer(judgeable ? question.getAnswer() : null)
-                .build();
+        return seqOf;
     }
 }
