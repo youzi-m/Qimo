@@ -110,6 +110,12 @@
         limit #{page}, #{size}
     </select>
 
+    <!-- 7.2 清空某题库的错题库，只删错题记录，题库与答题记录保留；走 idx_user_lib_time -->
+    <delete id="deleteByUserAndLibrary">
+        delete from wrong_question
+        where user_id = #{userId} and library_id = #{libraryId}
+    </delete>
+
     <!-- 7.4 某题库当前错题数；与下面的分页查询同 join，保证总数与列表口径一致 -->
     <select id="countWrongQuestionsByLibrary" resultType="int">
         select count(*)

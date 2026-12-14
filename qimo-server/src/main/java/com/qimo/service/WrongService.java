@@ -18,6 +18,14 @@ public interface WrongService {
     PageResult<WrongLibraryVO> listWrongLibraries(LibraryQueryDTO dto);
 
     /**
+     * 清空某题库的错题库。
+     * 只删错题记录，题库、题目、答题记录与刷题会话全部保留；幂等，清空后再调仍成功。
+     *
+     * @param libraryId 题库 id
+     */
+    void clearWrongLibrary(Long libraryId);
+
+    /**
      * 某题库的错题清单，用于错题本右侧逐题浏览。
      * <p>题源是错题表而非题库全量题目：只返回该题库当前仍在错题库的题，按题库 seq 升序。
      * <p>size 默认 100、上限 100，page 小于 1 时按 1 处理。

@@ -14,6 +14,7 @@ import com.qimo.pojo.vo.WrongLibraryVO;
 import com.qimo.pojo.vo.WrongQuestionPageVO;
 import com.qimo.pojo.vo.WrongQuestionVO;
 import com.qimo.service.WrongService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 错题本业务实现。 */
+@Slf4j
 @Service
 public class WrongServiceImpl implements WrongService {
 
@@ -76,6 +78,26 @@ public class WrongServiceImpl implements WrongService {
         // 5. 当前页错题库，按最近答错时间倒序
         List<WrongLibraryVO> wrongLibraries = wrongQuestionMapper.selectWrongLibraries(queryDTO);
         return PageResult.of(total, wrongLibraries);
+    }
+
+    // ==================== 7.2 删除某题库的错题库 ====================
+
+    /** 清空某题库的错题库；题库本身保留。 */
+    @Override
+    public void clearWrongLibrary(Long libraryId) {
+        // 1. 先查存在性，再判归属，两者错误码不同
+        Library library = libraryMapper.selectById(libraryId);
+        if (library == null) {
+            throw new BaseException(CodeEnum.LIBRARY_NOT_FOUND);
+        }
+        if (!library.getUserId().equals(UserContext.getUserId())) {
+            throw new BaseException(CodeEnum.FORBIDDEN);
+        }
+
+        // 2. 只删错题记录；删除行数不参与判断，幂等
+        int deleted = wrongQuestionMapper.deleteByUserAndLibrary(
+                UserContext.getUserId(), libraryId);
+        log.info("清空错题库，libraryId={}，删除 {} 条", libraryId, deleted);
     }
 
     // ==================== 7.4 某题库的错题列表 ====================

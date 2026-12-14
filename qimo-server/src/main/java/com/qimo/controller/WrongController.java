@@ -7,6 +7,7 @@ import com.qimo.pojo.vo.WrongLibraryVO;
 import com.qimo.pojo.vo.WrongQuestionPageVO;
 import com.qimo.service.WrongService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +30,13 @@ public class WrongController {
     public Result<PageResult<WrongLibraryVO>> listWrongLibraries(
             @ModelAttribute LibraryQueryDTO dto) {
         return Result.success(wrongService.listWrongLibraries(dto));
+    }
+
+    /** 7.2 删除某题库的错题库，题库本身保留。 */
+    @DeleteMapping("/libraries/{libraryId}")
+    public Result<Void> clearWrongLibrary(@PathVariable("libraryId") Long libraryId) {
+        wrongService.clearWrongLibrary(libraryId);
+        return Result.success();
     }
 
     /** 7.4 某题库的错题列表，用于错题本右侧逐题浏览。 */

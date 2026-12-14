@@ -44,6 +44,10 @@ public interface WrongQuestionMapper {
     /** 7.1 错题库分页，按最近答错时间倒序。SQL 见 WrongQuestionMapper.xml */
     List<WrongLibraryVO> selectWrongLibraries(LibraryQueryDTO query);
 
+    /** 7.2 清空某题库的错题库；带 user_id 防越权。SQL 见 WrongQuestionMapper.xml */
+    int deleteByUserAndLibrary(@Param("userId") Long userId,
+                               @Param("libraryId") Long libraryId);
+
     /** 7.4 统计某题库当前的错题数，作 7.4 的分页总数。SQL 见 WrongQuestionMapper.xml */
     int countWrongQuestionsByLibrary(@Param("userId") Long userId,
                                      @Param("libraryId") Long libraryId);
