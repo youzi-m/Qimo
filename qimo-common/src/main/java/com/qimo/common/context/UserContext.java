@@ -13,13 +13,17 @@ public final class UserContext {
     /** 登录来源，取值 WEB / MINI，对应 JWT 载荷里的 channel */
     private static final ThreadLocal<String> CURRENT_CHANNEL = new ThreadLocal<>();
 
+    /** 当前会话 jti，注销时用于删除 Redis 会话白名单 */
+    private static final ThreadLocal<String> CURRENT_TOKEN_ID = new ThreadLocal<>();
+
     private UserContext() {
     }
 
-    /** 一次写入用户 id 和来源，拦截器用这个 */
-    public static void set(Long userId, String channel) {
+    /** 一次写入用户 id、来源与会话 jti，拦截器用这个 */
+    public static void set(Long userId, String channel, String tokenId) {
         CURRENT_USER_ID.set(userId);
         CURRENT_CHANNEL.set(channel);
+        CURRENT_TOKEN_ID.set(tokenId);
     }
 
     public static void setUserId(Long userId) {
@@ -35,9 +39,15 @@ public final class UserContext {
         return CURRENT_CHANNEL.get();
     }
 
+    /** 当前会话 jti，仅注销当前 token 时使用 */
+    public static String getTokenId() {
+        return CURRENT_TOKEN_ID.get();
+    }
+
     public static void clear() {
-        // 两个都要清，线程复用时不清理会让下一个请求读到上一个用户的身份
+        // 三个都要清，线程复用时不清理会让下一个请求读到上一个用户的身份
         CURRENT_USER_ID.remove();
         CURRENT_CHANNEL.remove();
+        CURRENT_TOKEN_ID.remove();
     }
 }

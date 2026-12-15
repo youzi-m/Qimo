@@ -9,6 +9,9 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 
@@ -23,6 +26,14 @@ public class WechatClient {
 
     private static final String CODE2SESSION_URL =
             "https://api.weixin.qq.com/sns/jscode2session?appid={appid}&secret={secret}&js_code={code}&grant_type=authorization_code";
+
+    /**
+     * 微信返回里还有 session_key / unionid 等字段，本类不接收，忽略未知字段。
+     * Spring Boot 4 编译期是 Jackson 3（tools.jackson）；Jackson 2 只经 jjwt 以 runtime 传入，不能用。
+     */
+    private static final JsonMapper MAPPER = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     private final RestClient restClient;
     private final WechatProperties wechatProperties;
@@ -50,11 +61,14 @@ public class WechatClient {
 
         Jscode2SessionResult result;
         try {
-            result = restClient.get()
+            // 微信 jscode2session 返回 Content-Type: text/plain，不能直接 body(Xxx.class)，
+            // 否则 Jackson 转换器不匹配会抛 "no suitable HttpMessageConverter"；先取字符串再手动解析
+            String body = restClient.get()
                     .uri(CODE2SESSION_URL, wechatProperties.getAppid(), wechatProperties.getSecret(), code)
                     .retrieve()
-                    .body(Jscode2SessionResult.class);
-        } catch (RestClientException ex) {
+                    .body(String.class);
+            result = body == null ? null : MAPPER.readValue(body, Jscode2SessionResult.class);
+        } catch (RestClientException | JacksonException ex) {
             // 只记原因，不记 code 本身
             log.warn("微信 code2Session 调用失败: {}", ex.getMessage());
             throw new BaseException(CodeEnum.WECHAT_LOGIN_FAILED);

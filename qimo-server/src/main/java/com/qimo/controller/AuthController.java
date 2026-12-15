@@ -52,10 +52,11 @@ public class AuthController {
 
     /**
      * 退出登录。
-     * token 的作废由前端清除本地凭证完成，服务端暂不做会话记录。
+     * 删除当前 token 对应的服务端会话，旧 token 立即失效。
      */
     @PostMapping("/logout")
-    public Result logout() {
+    public Result<Void> logout() {
+        authService.logout();
         return Result.success();
     }
 }

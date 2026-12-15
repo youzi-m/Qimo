@@ -12,5 +12,5 @@ public final class WechatConstant {
     public static final String DEFAULT_NICKNAME = "微信用户";
 
     /** 小程序默认头像完整地址，首次登录写入 wechatuser.avatar（与 002/003 号脚本回填值一致） */
-    public static final String DEFAULT_AVATAR = "https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/static/avatar/01.png";
+    public static final String DEFAULT_AVATAR = "https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/static/avatar/wx-default.png";
 }

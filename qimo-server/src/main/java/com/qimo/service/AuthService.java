@@ -32,4 +32,9 @@ public interface AuthService {
      * @return 登录凭证与用户信息
      */
     LoginVO wechatLogin(WechatLoginDTO wechatLoginDTO);
+
+    /**
+     * 退出登录：删除当前 token 对应的服务端会话，旧 token 立即失效。
+     */
+    void logout();
 }

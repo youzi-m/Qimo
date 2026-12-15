@@ -16,10 +16,12 @@ import com.qimo.pojo.entity.WechatUser;
 import com.qimo.service.UserService;
 import com.qimo.support.AvatarUrlBuilder;
 import com.qimo.support.OssStorage;
+import com.qimo.support.TokenService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -47,11 +49,15 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private OssStorage ossStorage;
 
+    @Autowired
+    private TokenService tokenService;
+
     /**
      * 修改密码。
      * 仅 Web 账号支持：微信用户没有密码，正常界面不会走到这里。
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void changePassword(ChangePasswordDTO dto) {
         //查询当前 Web 账号行
         WebUser webUser = getCurrentWebUser();
@@ -75,6 +81,9 @@ public class UserServiceImpl implements UserService {
         webUser.setPasswordHash(passwordEncoder.encode(dto.getNewPassword()));
         webUser.setUpdateTime(LocalDateTime.now());
         userMapper.updateWebUser(webUser);
+
+        // 5. 注销其他会话，当前会话保留
+        tokenService.revokeOtherSessions(UserContext.getUserId(), UserContext.getTokenId());
     }
 
     /**

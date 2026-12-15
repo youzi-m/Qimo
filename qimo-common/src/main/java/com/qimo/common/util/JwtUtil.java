@@ -28,11 +28,13 @@ public final class JwtUtil {
      * @param secret   签名密钥
      * @param ttlMillis 有效期（毫秒）
      * @param claims   自定义载荷，如 {"userId": 1}
+     * @param jti      会话标识，写入标准 jti 载荷并用于 Redis 会话白名单
      */
-    public static String createJwt(String secret, long ttlMillis, Map<String, Object> claims) {
+    public static String createJwt(String secret, long ttlMillis, Map<String, Object> claims, String jti) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .claims(claims) // 自定义载荷
+                .id(jti) // 会话白名单键
                 .issuedAt(new Date(now)) // 签发时间
                 .expiration(new Date(now + ttlMillis)) // 过期时间
                 .signWith(key(secret)) // 签名密钥

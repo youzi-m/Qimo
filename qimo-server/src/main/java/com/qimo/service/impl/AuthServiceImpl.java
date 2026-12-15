@@ -4,9 +4,8 @@ import com.qimo.common.constant.AvatarConstant;
 import com.qimo.common.constant.ChannelConstant;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.constant.WechatConstant;
+import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
-import com.qimo.common.properties.JwtProperties;
-import com.qimo.common.util.JwtUtil;
 import com.qimo.mapper.AuthMapper;
 import com.qimo.mapper.UserMapper;
 import com.qimo.pojo.dto.LoginDTO;
@@ -19,6 +18,7 @@ import com.qimo.pojo.vo.LoginVO;
 import com.qimo.pojo.vo.UserVO;
 import com.qimo.service.AuthService;
 import com.qimo.support.AvatarUrlBuilder;
+import com.qimo.support.TokenService;
 import com.qimo.support.WechatClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,8 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * 认证业务实现。
@@ -47,13 +45,13 @@ public class AuthServiceImpl implements AuthService {
     private AuthMapper authMapper;
 
     @Autowired
-    private JwtProperties jwtProperties;
-
-    @Autowired
     private AvatarUrlBuilder avatarUrlBuilder;
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private TokenService tokenService;
 
     /**
      * 账号密码登录。
@@ -78,11 +76,8 @@ public class AuthServiceImpl implements AuthService {
             throw new BaseException(CodeEnum.LOGIN_FAILED);
         }
 
-        // 4. 签发 token
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", user.getId());
-        claims.put("channel", ChannelConstant.WEB);
-        String token = JwtUtil.createJwt(jwtProperties.getSecret(), jwtProperties.getTtl(), claims);
+        // 4. 签发 token 并登记 Redis 会话白名单
+        String token = tokenService.createToken(user.getId(), ChannelConstant.WEB);
 
         // 5. 组装用户信息
         UserVO userVO = UserVO.builder()
@@ -187,11 +182,8 @@ public class AuthServiceImpl implements AuthService {
             userMapper.updateWechatUser(wechatUser);
         }
 
-        // 5. 签发 token，channel = MINI
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", user.getId());
-        claims.put("channel", ChannelConstant.MINI);
-        String token = JwtUtil.createJwt(jwtProperties.getSecret(), jwtProperties.getTtl(), claims);
+        // 5. 签发 token 并登记 Redis 会话白名单，channel = MINI
+        String token = tokenService.createToken(user.getId(), ChannelConstant.MINI);
 
         // 6. 组装用户信息：小程序端 username 恒为 null，nickname/avatar 取 wechatuser
         UserVO userVO = UserVO.builder()
@@ -206,5 +198,12 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    /**
+     * 退出登录：删除当前 token 的会话，旧 token 立即失效。
+     */
+    @Override
+    public void logout() {
+        tokenService.removeSession(UserContext.getUserId(), UserContext.getTokenId());
+    }
 
 }
