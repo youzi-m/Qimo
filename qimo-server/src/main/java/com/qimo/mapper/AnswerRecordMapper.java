@@ -1,6 +1,8 @@
 package com.qimo.mapper;
 
+import com.qimo.pojo.dto.AnswerStatDTO;
 import com.qimo.pojo.entity.AnswerRecord;
+import com.qimo.pojo.vo.TopWrongVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -43,4 +45,12 @@ public interface AnswerRecordMapper {
 
     /** 结果页：会话内答错题数。SQL 见 AnswerRecordMapper.xml */
     int countWrongBySession(@Param("sessionId") Long sessionId);
+
+    /** 8.2 单库答题统计：总数、答对、答错一次聚合。SQL 见 AnswerRecordMapper.xml */
+    AnswerStatDTO selectLibraryStat(@Param("userId") Long userId,
+                                    @Param("libraryId") Long libraryId);
+
+    /** 8.2 错题次数排行：答错次数前 10，join question 带出 seq。SQL 见 AnswerRecordMapper.xml */
+    List<TopWrongVO> selectTopWrongByLibrary(@Param("userId") Long userId,
+                                             @Param("libraryId") Long libraryId);
 }

@@ -1,6 +1,7 @@
 package com.qimo.service;
 
 import com.qimo.common.result.PageResult;
+import com.qimo.pojo.vo.StatDetailVO;
 import com.qimo.pojo.vo.StatLibraryVO;
 
 /** 统计业务。 */
@@ -16,4 +17,13 @@ public interface StatisticsService {
      * @return 题库总数与当前页条目
      */
     PageResult<StatLibraryVO> listLibraries(Integer page, Integer size);
+
+    /**
+     * 8.2 单库统计详情。
+     * <p>统计按答题记录条数计；正确率分母是已判分次数。
+     *
+     * @param libraryId 题库 id
+     * @return 题库统计与错题次数排行
+     */
+    StatDetailVO getLibraryDetail(Long libraryId);
 }

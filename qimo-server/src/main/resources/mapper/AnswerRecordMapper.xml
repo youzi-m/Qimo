@@ -72,4 +72,27 @@
         where session_id = #{sessionId} and correct = 0
     </select>
 
+    <!-- 8.2 单库统计：总答题数、答对数、答错数一次查询；无记录时仍返回一行 0 -->
+    <select id="selectLibraryStat" resultType="com.qimo.pojo.dto.AnswerStatDTO">
+        select count(*)                                 as totalAnswers,
+               count(case when correct = 1 then 1 end) as correctCount,
+               count(case when correct = 0 then 1 end) as wrongCount
+        from answer_record
+        where user_id = #{userId} and library_id = #{libraryId}
+    </select>
+
+    <!-- 8.2 错题次数排行：按题分组统计答错次数；join question 直接拿 seq，避免二次查询 -->
+    <select id="selectTopWrongByLibrary" resultType="com.qimo.pojo.vo.TopWrongVO">
+        select q.seq       as seq,
+               count(*)    as `count`
+        from answer_record ar
+        join question q on q.id = ar.question_id
+        where ar.user_id = #{userId}
+          and ar.library_id = #{libraryId}
+          and ar.correct = 0
+        group by ar.question_id, q.seq
+        order by count(*) desc, q.seq asc
+        limit 10
+    </select>
+
 </mapper>
