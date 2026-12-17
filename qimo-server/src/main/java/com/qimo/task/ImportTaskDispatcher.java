@@ -1,4 +1,4 @@
-package com.qimo.parser;
+package com.qimo.task;
 
 import com.qimo.service.ImportTaskWorker;
 import lombok.extern.slf4j.Slf4j;

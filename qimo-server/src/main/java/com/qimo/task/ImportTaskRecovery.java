@@ -1,4 +1,4 @@
-package com.qimo.parser;
+package com.qimo.task;
 
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.mapper.ImportTaskMapper;

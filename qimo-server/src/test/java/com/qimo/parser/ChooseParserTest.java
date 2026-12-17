@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DocxParserTest {
+class ChooseParserTest {
 
-    private final DocxParser parser = new DocxParser();
+    private final ChooseParser parser = new ChooseParser();
 
     private ParseResult parse(String fileName) throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/parser/" + fileName)) {

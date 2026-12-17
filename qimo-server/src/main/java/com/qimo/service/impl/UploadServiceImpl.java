@@ -11,7 +11,7 @@ import com.qimo.pojo.enums.TaskStatusEnum;
 import com.qimo.pojo.vo.TaskStatusVO;
 import com.qimo.pojo.vo.UploadVO;
 import com.qimo.service.UploadService;
-import com.qimo.parser.ImportTaskDispatcher;
+import com.qimo.task.ImportTaskDispatcher;
 import com.qimo.support.OssStorage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
