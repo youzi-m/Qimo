@@ -181,6 +181,7 @@ public class WrongServiceImpl implements WrongService {
                     .questionId(row.getQuestionId())
                     .seq(row.getSeq())
                     .stem(row.getStem())
+                    .type(row.getType())
                     .options(OptionJson.parse(row.getOptions()))
                     .lastWrongAnswer(row.getLastWrongAnswer())
                     .correctAnswer(row.getCorrectAnswer())

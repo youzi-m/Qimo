@@ -106,6 +106,7 @@ public class LibraryServiceImpl implements LibraryService {
                     .id(question.getId())
                     .seq(question.getSeq())
                     .stem(question.getStem())
+                    .type(question.getType())
                     .options(OptionJson.parse(question.getOptions()))
                     .answer(question.getAnswer())
                     .fixed(question.getAnswerEditTime() != null)

@@ -98,7 +98,8 @@
     <select id="selectPositionWithQuestion" resultType="java.util.Map">
         select sq.position as position,
                q.id        as questionId,
-               q.answer    as answer
+               q.answer    as answer,
+               q.type      as type
         from session_question sq
         join question q on q.id = sq.question_id
         where sq.session_id = #{sessionId}

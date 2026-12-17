@@ -137,6 +137,7 @@
         select q.id        as questionId,
                q.seq       as seq,
                q.stem      as stem,
+               q.type      as type,
                q.options   as options,
                wq.last_answer as lastWrongAnswer,
                q.answer    as correctAnswer

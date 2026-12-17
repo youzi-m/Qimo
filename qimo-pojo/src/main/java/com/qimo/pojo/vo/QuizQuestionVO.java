@@ -29,6 +29,9 @@ public class QuizQuestionVO implements Serializable {
     /** 题干 */
     private String stem;
 
+    /** 题型：choice 选择题 / fill 填空题 */
+    private String type;
+
     /** 选项 */
     private List<OptionVO> options;
 

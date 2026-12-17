@@ -11,12 +11,17 @@ import com.qimo.mapper.SessionQuestionMapper;
 import com.qimo.mapper.WrongQuestionMapper;
 import com.qimo.pojo.dto.SubmitAnswerDTO;
 import com.qimo.pojo.entity.AnswerRecord;
+import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.entity.Question;
 import com.qimo.pojo.entity.QuizSession;
 import com.qimo.pojo.entity.SessionQuestion;
 import com.qimo.pojo.entity.WrongQuestion;
+import com.qimo.pojo.enums.OrderModeEnum;
 import com.qimo.pojo.enums.SessionStatusEnum;
 import com.qimo.pojo.vo.AnswerResultVO;
+import com.qimo.pojo.vo.QuizItemVO;
+import com.qimo.pojo.vo.QuizItemsVO;
+import com.qimo.pojo.vo.QuizQuestionPageVO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +29,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,10 +81,17 @@ class QuizServiceImplFillSubmitTest {
 
         when(quizSessionMapper.selectById(SESSION_ID)).thenReturn(QuizSession.builder()
                 .id(SESSION_ID).userId(USER_ID).libraryId(LIBRARY_ID)
-                .status(SessionStatusEnum.ONGOING.getCode()).total(1).build());
+                .status(SessionStatusEnum.ONGOING.getCode())
+                .orderMode(OrderModeEnum.SEQUENTIAL.getCode()).total(1).build());
         when(sessionQuestionMapper.selectBySessionAndQuestion(SESSION_ID, QUESTION_ID))
                 .thenReturn(SessionQuestion.builder()
                         .sessionId(SESSION_ID).questionId(QUESTION_ID).position(1).build());
+        when(sessionQuestionMapper.selectBySessionAndPosition(SESSION_ID, 1))
+                .thenReturn(SessionQuestion.builder()
+                        .sessionId(SESSION_ID).questionId(QUESTION_ID).position(1).build());
+        when(libraryMapper.selectById(LIBRARY_ID)).thenReturn(Library.builder()
+                .id(LIBRARY_ID).userId(USER_ID).title("常识")
+                .questionType(QuestionTypeConstant.FILL).build());
         question = Question.builder()
                 .id(QUESTION_ID).libraryId(LIBRARY_ID).seq(1)
                 .type(QuestionTypeConstant.FILL)
@@ -87,6 +101,7 @@ class QuizServiceImplFillSubmitTest {
         when(questionMapper.selectById(QUESTION_ID)).thenReturn(question);
         when(answerRecordMapper.selectBySessionAndQuestion(SESSION_ID, QUESTION_ID)).thenReturn(null);
         when(answerRecordMapper.insert(any(AnswerRecord.class))).thenReturn(1);
+        when(answerRecordMapper.selectBySession(SESSION_ID)).thenReturn(List.of());
     }
 
     @AfterEach
@@ -187,5 +202,48 @@ class QuizServiceImplFillSubmitTest {
         assertEquals("7|11", result.getUserAnswer());
         verify(answerRecordMapper, never()).insert(any());
         verify(wrongQuestionMapper, never()).upsert(any());
+    }
+
+    @Test
+    void questionResponseCarriesTypeAndFillWithCommaStaysNotMultiple() {
+        question.setAnswer("北京,上海");
+        when(questionMapper.selectBySessionPosition(SESSION_ID, 1)).thenReturn(question);
+
+        QuizQuestionPageVO page = service.getQuestionAt(SESSION_ID, 1);
+
+        assertEquals(QuestionTypeConstant.FILL, page.getQuestion().getType());
+        assertFalse(page.getQuestion().getMultiple());
+        assertTrue(page.getQuestion().getOptions().isEmpty());
+        assertNull(page.getQuestion().getMyAnswer());
+    }
+
+    @Test
+    void choiceQuestionResponseStaysMultiple() {
+        question.setType(QuestionTypeConstant.CHOICE);
+        question.setAnswer("A,C");
+        when(questionMapper.selectBySessionPosition(SESSION_ID, 1)).thenReturn(question);
+
+        QuizQuestionPageVO page = service.getQuestionAt(SESSION_ID, 1);
+
+        assertEquals(QuestionTypeConstant.CHOICE, page.getQuestion().getType());
+        assertTrue(page.getQuestion().getMultiple());
+    }
+
+    @Test
+    void itemPanelDerivesMultipleFromType() {
+        when(questionMapper.selectPositionWithQuestion(SESSION_ID)).thenReturn(List.of(
+                Map.of("position", 1, "questionId", 101L, "answer", "北京,上海",
+                        "type", QuestionTypeConstant.FILL),
+                Map.of("position", 2, "questionId", 102L, "answer", "A,C",
+                        "type", QuestionTypeConstant.CHOICE)));
+
+        QuizItemsVO items = service.getSessionItems(SESSION_ID);
+
+        assertEquals(2, items.getItems().size());
+        QuizItemVO fillItem = items.getItems().get(0);
+        QuizItemVO choiceItem = items.getItems().get(1);
+        assertEquals(1, fillItem.getPosition());
+        assertFalse(fillItem.getMultiple());
+        assertTrue(choiceItem.getMultiple());
     }
 }

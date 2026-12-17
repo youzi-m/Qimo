@@ -578,6 +578,7 @@ public class QuizServiceImpl implements QuizService {
         for (Map<String, Object> row : rows) {
             Long questionId = ((Number) row.get("questionId")).longValue();
             String answer = (String) row.get("answer");
+            String type = (String) row.get("type");
 
             String state;
             if (!answered.contains(questionId)) {
@@ -593,7 +594,7 @@ public class QuizServiceImpl implements QuizService {
             items.add(QuizItemVO.builder()
                     .position(((Number) row.get("position")).intValue())
                     .state(state)
-                    .multiple(isMultiple(answer))
+                    .multiple(QuestionTypeConstant.CHOICE.equals(type) && isMultiple(answer))
                     .build());
         }
 
@@ -801,8 +802,10 @@ public class QuizServiceImpl implements QuizService {
                 .id(question.getId())
                 .seq(question.getSeq())
                 .stem(question.getStem())
+                .type(question.getType())
                 .options(OptionJson.parse(question.getOptions()))
-                .multiple(isMultiple(question.getAnswer()))
+                .multiple(QuestionTypeConstant.CHOICE.equals(question.getType())
+                        && isMultiple(question.getAnswer()))
                 .judgeable(question.getAnswer() != null)
                 .myAnswer(myAnswer)
                 .standardAnswer(standardAnswer)
