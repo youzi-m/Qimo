@@ -70,4 +70,27 @@ class FillAnswerUtilTest {
         assertFalse(FillAnswerUtil.judge("北京", "北京|上海"));
         assertFalse(FillAnswerUtil.judge("北京|上海", "北京"));
     }
+
+    @Test
+    void normalizeStandardAnswerAllowsMissingAndEmptySegments() {
+        assertEquals("12|", FillAnswerUtil.normalizeStandardAnswer("12", 2));
+        assertEquals("12|", FillAnswerUtil.normalizeStandardAnswer("12|", 2));
+        assertEquals("|上海", FillAnswerUtil.normalizeStandardAnswer(";上海", 2));
+        assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer("甲;乙", 2));
+        assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer("甲|乙", 2));
+        assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer("甲；乙", 2));
+        assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer(" 甲 | 乙 ", 2));
+    }
+
+    @Test
+    void normalizeStandardAnswerRejectsTooManyPartsAllEmptyOrTooLong() {
+        assertNull(FillAnswerUtil.normalizeStandardAnswer("12|3|4", 2));
+        assertNull(FillAnswerUtil.normalizeStandardAnswer("", 2));
+        assertNull(FillAnswerUtil.normalizeStandardAnswer("   ", 2));
+        assertNull(FillAnswerUtil.normalizeStandardAnswer(";;", 3));
+        assertNull(FillAnswerUtil.normalizeStandardAnswer("12", 0));
+        assertNull(FillAnswerUtil.normalizeStandardAnswer("a".repeat(255) + "|b", 2));
+        assertEquals("a".repeat(254) + "|b",
+                FillAnswerUtil.normalizeStandardAnswer("a".repeat(254) + "|b", 2));
+    }
 }

@@ -1,9 +1,11 @@
 package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.constant.QuestionTypeConstant;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
 import com.qimo.common.util.ChooseAnswerUtil;
+import com.qimo.common.util.FillAnswerUtil;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.AnswerRecordMapper;
 import com.qimo.mapper.LibraryMapper;
@@ -130,13 +132,22 @@ public class QuestionServiceImpl implements QuestionService {
             throw new BaseException(CodeEnum.FORBIDDEN);
         }
 
-        // 3. 归一化并校验新答案
-        String answer = ChooseAnswerUtil.normalize(newAnswer);
+        // 3. 按题库题型归一化并校验新答案：填空允许缺段，缺的空补待补
+        String questionType = library.getQuestionType();
+        String answer;
+        if (QuestionTypeConstant.FILL.equals(questionType)) {
+            answer = FillAnswerUtil.normalizeStandardAnswer(newAnswer,
+                    FillAnswerUtil.countBlanks(question.getStem()));
+        } else if (QuestionTypeConstant.CHOICE.equals(questionType)) {
+            answer = ChooseAnswerUtil.normalize(newAnswer);
+            if (answer != null && !withinOptions(question.getOptions(), answer)) {
+                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID, "答案超出本题选项范围");
+            }
+        } else {
+             throw new BaseException(CodeEnum.QUESTION_TYPE_UNSUPPORTED);
+        }
         if (answer == null) {
             throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
-        }
-        if (!withinOptions(question.getOptions(), answer)) {
-            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID, "答案超出本题选项范围");
         }
         if (answer.equals(question.getAnswer())) {
             throw new BaseException(CodeEnum.ANSWER_SAME);
@@ -162,7 +173,9 @@ public class QuestionServiceImpl implements QuestionService {
         // 6. 重算该题全部历史作答，只写翻转的记录
         List<AnswerRecord> records = answerRecordMapper.selectByQuestionId(questionId);
         for (AnswerRecord record : records) {
-            boolean correct = ChooseAnswerUtil.judge(record.getUserAnswer(), answer);
+            boolean correct = QuestionTypeConstant.FILL.equals(questionType)
+                    ? FillAnswerUtil.judge(record.getUserAnswer(), answer)
+                    : ChooseAnswerUtil.judge(record.getUserAnswer(), answer);
             if (!Objects.equals(record.getCorrect(), correct)) {
                 answerRecordMapper.updateCorrect(record.getId(), correct, now);
             }
@@ -171,7 +184,10 @@ public class QuestionServiceImpl implements QuestionService {
         // 7. 错题库按最新一次作答结果同步
         if (!records.isEmpty()) {
             AnswerRecord latest = records.get(records.size() - 1);
-            if (ChooseAnswerUtil.judge(latest.getUserAnswer(), answer)) {
+            boolean latestCorrect = QuestionTypeConstant.FILL.equals(questionType)
+                    ? FillAnswerUtil.judge(latest.getUserAnswer(), answer)
+                    : ChooseAnswerUtil.judge(latest.getUserAnswer(), answer);
+            if (latestCorrect) {
                 wrongQuestionMapper.deleteByUserAndQuestion(latest.getUserId(), questionId);
             } else {
                 wrongQuestionMapper.upsert(WrongQuestion.builder()

@@ -61,6 +61,41 @@ public final class FillAnswerUtil {
     }
 
     /**
+     * 修正标准答案用的规范化。
+     * <p>与答案行同规则：分隔符为 ;、|、；，允许缺段（缺的补待补空）、允许空段；
+     * 但段数不能超过空位数，全空或超长不合法。入库统一用 | 连接、恰好 blankCount 段。
+     *
+     * @return 规范化的「空1|空2」；不合法返回 null（调用方抛 A0404）
+     */
+    public static String normalizeStandardAnswer(String rawAnswer, int blankCount) {
+        if (rawAnswer == null || rawAnswer.isBlank() || blankCount <= 0) {
+            return null;
+        }
+        String[] parts = rawAnswer.split("[;|；]", -1);
+        if (parts.length > blankCount) {
+            return null;
+        }
+        StringBuilder joined = new StringBuilder();
+        boolean hasAny = false;
+        for (int i = 0; i < blankCount; i++) {
+            String value = i < parts.length ? parts[i].strip() : "";
+            if (i > 0) {
+                joined.append('|');
+            }
+            joined.append(value);
+            if (!value.isEmpty()) {
+                hasAny = true;
+            }
+        }
+        if (!hasAny) {
+            return null;
+        }
+        String canonical = joined.toString();
+        return canonical.codePointCount(0, canonical.length()) <= MAX_ANSWER_LENGTH
+                ? canonical : null;
+    }
+
+    /**
      * 填空题判分：只比较标准答案非空的空位；全部相等才返回 true。
      * <p>两边都是规范形态「空1|空2」，空段表示该空待补（不参与比较）。
      */
