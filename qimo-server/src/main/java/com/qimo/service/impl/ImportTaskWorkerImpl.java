@@ -1,7 +1,8 @@
 package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
-import com.qimo.common.util.AnswerUtil;
+import com.qimo.common.constant.QuestionTypeConstant;
+import com.qimo.common.util.ChooseAnswerUtil;
 import com.qimo.common.exception.BaseException;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.ImportTaskMapper;
@@ -122,7 +123,10 @@ public class ImportTaskWorkerImpl implements ImportTaskWorker {
             int pendingAnswerCount = 0;
             int seq = 0;
             for (QuestionCandidateDTO candidate : candidates) {
-                String answer = AnswerUtil.normalize(candidate.getRawAnswer());
+                // 填空题的 rawAnswer 已被 FillParser 规范化为 n 段 | 串；选择题仍按字母归一
+                String answer = QuestionTypeConstant.FILL.equals(task.getQuestionType())
+                        ? candidate.getRawAnswer()
+                        : ChooseAnswerUtil.normalize(candidate.getRawAnswer());
                 if (answer == null) {
                     pendingAnswerCount++;
                 }

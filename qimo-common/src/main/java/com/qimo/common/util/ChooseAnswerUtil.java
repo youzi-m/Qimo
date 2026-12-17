@@ -5,12 +5,12 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** 答案归一化与判分。 */
-public final class AnswerUtil {
+public final class ChooseAnswerUtil {
 
     /** 只允许字母、半角/全角逗号、顿号、空格；出现其他字符说明传了脏数据。 */
     private static final Pattern LEGAL_ANSWER = Pattern.compile("[A-Za-z,，、\\s]*");
 
-    private AnswerUtil() {
+    private ChooseAnswerUtil() {
     }
 
     /**

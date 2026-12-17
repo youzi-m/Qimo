@@ -1,9 +1,11 @@
 package com.qimo.service.impl;
 
 import com.qimo.common.constant.CodeEnum;
+import com.qimo.common.constant.QuestionTypeConstant;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.exception.BaseException;
-import com.qimo.common.util.AnswerUtil;
+import com.qimo.common.util.ChooseAnswerUtil;
+import com.qimo.common.util.FillAnswerUtil;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.AnswerRecordMapper;
 import com.qimo.mapper.LibraryMapper;
@@ -434,29 +436,40 @@ public class QuizServiceImpl implements QuizService {
             throw new BaseException(CodeEnum.QUESTION_NOT_IN_SESSION);
         }
 
-        // 3. 答案只允许字母与分隔符，出现其他字符说明传了脏数据
-        if (!AnswerUtil.isLegal(dto.getUserAnswer())) {
-            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
-        }
-        String userAnswer = AnswerUtil.normalize(dto.getUserAnswer());
-        if (userAnswer == null) {
-            throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+        // 3. 先取题：填空题按空位数校验作答，选择题仍走字母答案规则
+        Question question = loadQuestion(questionId);
+        String userAnswer;
+        if (QuestionTypeConstant.FILL.equals(question.getType())) {
+            int blankCount = FillAnswerUtil.countBlanks(question.getStem());
+            userAnswer = FillAnswerUtil.normalizeUserAnswer(dto.getUserAnswer(), blankCount);
+            if (userAnswer == null) {
+                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+            }
+        } else {
+            // 选择题：答案只允许字母与分隔符，出现其他字符说明传了脏数据
+            if (!ChooseAnswerUtil.isLegal(dto.getUserAnswer())) {
+                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+            }
+            userAnswer = ChooseAnswerUtil.normalize(dto.getUserAnswer());
+            if (userAnswer == null) {
+                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+            }
         }
 
         // 4. 已作答过则直接返回首次结果，不产生新记录
         AnswerRecord existing = answerRecordMapper.selectBySessionAndQuestion(sessionId, questionId);
         if (existing != null) {
-            return buildAnswerResult(existing, loadQuestion(questionId));
+            return buildAnswerResult(existing, question);
         }
 
-        // 5. 查题目拿标准答案
-        Question question = loadQuestion(questionId);
-
-        // 6. 判分：待补答案的题不判分
+        // 5. 判分：待补答案的题不判分；填空按空位逐空比较，只比有标准答案的空
         boolean judgeable = question.getAnswer() != null;
-        Boolean correct = judgeable
-                ? AnswerUtil.judge(userAnswer, question.getAnswer())
-                : null;
+        Boolean correct = null;
+        if (judgeable) {
+            correct = QuestionTypeConstant.FILL.equals(question.getType())
+                    ? FillAnswerUtil.judge(userAnswer, question.getAnswer())
+                    : ChooseAnswerUtil.judge(userAnswer, question.getAnswer());
+        }
 
         // 7. 落答题记录；并发重复提交时返回首次结果
         LocalDateTime now = LocalDateTime.now();
