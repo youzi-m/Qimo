@@ -18,7 +18,7 @@ public class SubmitAnswerDTO implements Serializable {
     @NotNull(message = "题目 id 不能为空")
     private Long questionId;
 
-    /** 用户所选答案，单选 "B"，多选 "A,C" */
+    /** 用户作答：选择题单选 "B"、多选 "A,C"；填空题按空位顺序 "空1|空2"（每段非空、段数=空位数） */
     @NotBlank(message = "答案不能为空")
     private String userAnswer;
 }

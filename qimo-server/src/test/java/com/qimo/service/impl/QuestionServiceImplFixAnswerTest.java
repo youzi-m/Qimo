@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -91,8 +92,8 @@ class QuestionServiceImplFixAnswerTest {
     }
 
     @Test
-    void fillFixAllowsShortAnswerPadsPendingAndRecomputesOnlyChangedRecords() {
-        AnswerRecord noChange = AnswerRecord.builder()
+    void fillFixCompleteAnswerRecomputesOnlyChangedRecords() {
+        AnswerRecord flipsToWrong = AnswerRecord.builder()
                 .id(1L).sessionId(30L).userId(USER_ID).libraryId(LIBRARY_ID).questionId(QUESTION_ID)
                 .userAnswer("12|4").correct(true).build();
         AnswerRecord flipsToCorrect = AnswerRecord.builder()
@@ -102,21 +103,21 @@ class QuestionServiceImplFixAnswerTest {
                 .id(3L).sessionId(30L).userId(USER_ID).libraryId(LIBRARY_ID).questionId(QUESTION_ID)
                 .userAnswer("11|4").correct(false).build();
         when(answerRecordMapper.selectByQuestionId(QUESTION_ID))
-                .thenReturn(List.of(noChange, flipsToCorrect, staysWrong));
+                .thenReturn(List.of(flipsToWrong, flipsToCorrect, staysWrong));
 
-        service.fixAnswer(QUESTION_ID, "12");   // 两空只填第 1 空 -> 12|
+        service.fixAnswer(QUESTION_ID, "12;5");
 
-        verify(questionMapper).updateAnswer(eq(QUESTION_ID), eq("12|"), any(LocalDateTime.class));
+        verify(questionMapper).updateAnswer(eq(QUESTION_ID), eq("12|5"), any(LocalDateTime.class));
 
         ArgumentCaptor<QuestionAnswerLog> log = ArgumentCaptor.forClass(QuestionAnswerLog.class);
         verify(questionAnswerLogMapper).insert(log.capture());
         assertEquals("12|4", log.getValue().getOldAnswer());
-        assertEquals("12|", log.getValue().getNewAnswer());
+        assertEquals("12|5", log.getValue().getNewAnswer());
         assertEquals(USER_ID, log.getValue().getOperatorId());
 
-        // 原来第 2 空 5 错、现在第 2 空待补不比 -> 翻成正确；只更新翻转的那条
+        // 新答案 12|5：id1 由对翻错、id2 由错翻对，id3 仍错；只更新翻转的两条
+        verify(answerRecordMapper).updateCorrect(eq(1L), eq(false), any(LocalDateTime.class));
         verify(answerRecordMapper).updateCorrect(eq(2L), eq(true), any(LocalDateTime.class));
-        verify(answerRecordMapper, never()).updateCorrect(eq(1L), anyBoolean(), any());
         verify(answerRecordMapper, never()).updateCorrect(eq(3L), anyBoolean(), any());
 
         // 最新一条 11|4 按新答案判错，错题本写入 lastAnswer
@@ -142,14 +143,43 @@ class QuestionServiceImplFixAnswerTest {
     }
 
     @Test
+    void fillFixToPartialAnswerMakesWholeQuestionPending() {
+        AnswerRecord wasCorrect = AnswerRecord.builder()
+                .id(1L).sessionId(30L).userId(USER_ID).libraryId(LIBRARY_ID).questionId(QUESTION_ID)
+                .userAnswer("12|4").correct(true).build();
+        AnswerRecord wasWrong = AnswerRecord.builder()
+                .id(2L).sessionId(30L).userId(USER_ID).libraryId(LIBRARY_ID).questionId(QUESTION_ID)
+                .userAnswer("11|4").correct(false).build();
+        when(answerRecordMapper.selectByQuestionId(QUESTION_ID))
+                .thenReturn(List.of(wasCorrect, wasWrong));
+
+        service.fixAnswer(QUESTION_ID, "12");   // 两空只填第 1 空 -> 12|，整题待补
+
+        verify(questionMapper).updateAnswer(eq(QUESTION_ID), eq("12|"), any(LocalDateTime.class));
+        verify(answerRecordMapper).updateCorrect(eq(1L), isNull(), any(LocalDateTime.class));
+        verify(answerRecordMapper).updateCorrect(eq(2L), isNull(), any(LocalDateTime.class));
+
+        ArgumentCaptor<QuestionAnswerLog> log = ArgumentCaptor.forClass(QuestionAnswerLog.class);
+        verify(questionAnswerLogMapper).insert(log.capture());
+        assertEquals("12|4", log.getValue().getOldAnswer());
+        assertEquals("12|", log.getValue().getNewAnswer());
+
+        // 整题待补后不再算错题，原错题记录移出
+        verify(wrongQuestionMapper).deleteByUserAndQuestion(USER_ID, QUESTION_ID);
+        verify(wrongQuestionMapper, never()).upsert(any());
+    }
+
+    @Test
     void fillFixRejectsTooManyPartsAllEmptyOrUnchanged() {
         BaseException tooMany = assertThrows(BaseException.class,
                 () -> service.fixAnswer(QUESTION_ID, "1|2|3"));
         assertEquals("A0404", tooMany.getCode());
+        assertEquals("本题只有 2 个空，答案却有 3 段", tooMany.getMessage());
 
         BaseException allEmpty = assertThrows(BaseException.class,
                 () -> service.fixAnswer(QUESTION_ID, ";"));
         assertEquals("A0404", allEmpty.getCode());
+        assertEquals("至少要填写一个空的答案", allEmpty.getMessage());
 
         BaseException same = assertThrows(BaseException.class,
                 () -> service.fixAnswer(QUESTION_ID, "12|4"));
@@ -157,6 +187,31 @@ class QuestionServiceImplFixAnswerTest {
 
         verify(questionMapper, never()).updateAnswer(anyLong(), anyString(), any());
         verify(questionAnswerLogMapper, never()).insert(any());
+    }
+
+    @Test
+    void fixBranchFollowsQuestionTypeNotLibraryType() {
+        // 题库记成 choice、题目本身是 fill：按题目题型走填空分支（不会去做选项字母校验）
+        when(libraryMapper.selectById(LIBRARY_ID)).thenReturn(Library.builder()
+                .id(LIBRARY_ID).userId(USER_ID).title("混合")
+                .questionType(QuestionTypeConstant.CHOICE).build());
+
+        service.fixAnswer(QUESTION_ID, "12;5");
+
+        verify(questionMapper).updateAnswer(eq(QUESTION_ID), eq("12|5"), any(LocalDateTime.class));
+    }
+
+    @Test
+    void fillRecomputeTreatsFullWidthAsSame() {
+        AnswerRecord fullWidth = AnswerRecord.builder()
+                .id(1L).sessionId(30L).userId(USER_ID).libraryId(LIBRARY_ID).questionId(QUESTION_ID)
+                .userAnswer("１２|５").correct(false).build();
+        when(answerRecordMapper.selectByQuestionId(QUESTION_ID)).thenReturn(List.of(fullWidth));
+
+        service.fixAnswer(QUESTION_ID, "12|5");
+
+        verify(answerRecordMapper).updateCorrect(eq(1L), eq(true), any(LocalDateTime.class));
+        verify(wrongQuestionMapper).deleteByUserAndQuestion(USER_ID, QUESTION_ID);
     }
 
     @Test

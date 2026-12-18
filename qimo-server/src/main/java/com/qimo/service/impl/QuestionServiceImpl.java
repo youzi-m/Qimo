@@ -132,12 +132,16 @@ public class QuestionServiceImpl implements QuestionService {
             throw new BaseException(CodeEnum.FORBIDDEN);
         }
 
-        // 3. 按题库题型归一化并校验新答案：填空允许缺段，缺的空补待补
-        String questionType = library.getQuestionType();
+        // 3. 按题目自身题型归一化并校验新答案（与提交作答一致看 question.type）：填空允许缺段，缺的空补待补
+        String questionType = question.getType();
         String answer;
         if (QuestionTypeConstant.FILL.equals(questionType)) {
-            answer = FillAnswerUtil.normalizeStandardAnswer(newAnswer,
-                    FillAnswerUtil.countBlanks(question.getStem()));
+            int blankCount = FillAnswerUtil.countBlanks(question.getStem());
+            answer = FillAnswerUtil.normalizeStandardAnswer(newAnswer, blankCount);
+            if (answer == null) {
+                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID,
+                        FillAnswerUtil.standardAnswerError(newAnswer, blankCount));
+            }
         } else if (QuestionTypeConstant.CHOICE.equals(questionType)) {
             answer = ChooseAnswerUtil.normalize(newAnswer);
             if (answer != null && !withinOptions(question.getOptions(), answer)) {
@@ -152,6 +156,9 @@ public class QuestionServiceImpl implements QuestionService {
         if (answer.equals(question.getAnswer())) {
             throw new BaseException(CodeEnum.ANSWER_SAME);
         }
+        // 修正后仍有空段（全部为空已在上面拒绝）时整题待补，不再判分
+        boolean judgeable = !QuestionTypeConstant.FILL.equals(questionType)
+                || FillAnswerUtil.isComplete(answer);
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -170,12 +177,15 @@ public class QuestionServiceImpl implements QuestionService {
             throw new IllegalStateException("答案更新失败，questionId=" + questionId);
         }
 
-        // 6. 重算该题全部历史作答，只写翻转的记录
+        // 6. 重算该题全部历史作答，只写翻转的记录；修正后整题待补时全部置为未判分
         List<AnswerRecord> records = answerRecordMapper.selectByQuestionId(questionId);
         for (AnswerRecord record : records) {
-            boolean correct = QuestionTypeConstant.FILL.equals(questionType)
-                    ? FillAnswerUtil.judge(record.getUserAnswer(), answer)
-                    : ChooseAnswerUtil.judge(record.getUserAnswer(), answer);
+            Boolean correct = null;
+            if (judgeable) {
+                correct = QuestionTypeConstant.FILL.equals(questionType)
+                        ? FillAnswerUtil.judge(record.getUserAnswer(), answer)
+                        : ChooseAnswerUtil.judge(record.getUserAnswer(), answer);
+            }
             if (!Objects.equals(record.getCorrect(), correct)) {
                 answerRecordMapper.updateCorrect(record.getId(), correct, now);
             }
@@ -184,20 +194,25 @@ public class QuestionServiceImpl implements QuestionService {
         // 7. 错题库按最新一次作答结果同步
         if (!records.isEmpty()) {
             AnswerRecord latest = records.get(records.size() - 1);
-            boolean latestCorrect = QuestionTypeConstant.FILL.equals(questionType)
-                    ? FillAnswerUtil.judge(latest.getUserAnswer(), answer)
-                    : ChooseAnswerUtil.judge(latest.getUserAnswer(), answer);
-            if (latestCorrect) {
+            if (!judgeable) {
+                // 修正后整题待补：不判对错，按待补题处理移出错题本
                 wrongQuestionMapper.deleteByUserAndQuestion(latest.getUserId(), questionId);
             } else {
-                wrongQuestionMapper.upsert(WrongQuestion.builder()
-                        .userId(latest.getUserId())
-                        .libraryId(latest.getLibraryId())
-                        .questionId(questionId)
-                        .lastAnswer(latest.getUserAnswer())
-                        .lastWrongTime(latest.getCreateTime())
-                        .createTime(now)
-                        .build());
+                boolean latestCorrect = QuestionTypeConstant.FILL.equals(questionType)
+                        ? FillAnswerUtil.judge(latest.getUserAnswer(), answer)
+                        : ChooseAnswerUtil.judge(latest.getUserAnswer(), answer);
+                if (latestCorrect) {
+                    wrongQuestionMapper.deleteByUserAndQuestion(latest.getUserId(), questionId);
+                } else {
+                    wrongQuestionMapper.upsert(WrongQuestion.builder()
+                            .userId(latest.getUserId())
+                            .libraryId(latest.getLibraryId())
+                            .questionId(questionId)
+                            .lastAnswer(latest.getUserAnswer())
+                            .lastWrongTime(latest.getCreateTime())
+                            .createTime(now)
+                            .build());
+                }
             }
         }
 

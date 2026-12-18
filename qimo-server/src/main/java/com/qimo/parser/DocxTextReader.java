@@ -44,8 +44,11 @@ final class DocxTextReader {
     private DocxTextReader() {
     }
 
-    /** 摊平后的一段正文：段号从 1 起，text 已去首尾空白并统一全角空格。 */
-    record Line(int number, String text) {
+    /** 摊平后的一段正文：段号从 1 起，text 已去首尾空白并统一全角空格。marked 与 text 等长，标出红色字体或字符下划线的字符。 */
+    record Line(int number, String text, BitSet marked) {
+        Line(int number, String text) {
+            this(number, text, new BitSet());
+        }
     }
 
     /** 读取结果：按正文顺序的段落行 + 带下划线格式的段号集合。 */
@@ -176,7 +179,55 @@ final class DocxTextReader {
                 break;
             }
         }
-        lines.add(new Line(number, text));
+        lines.add(new Line(number, text, markedRuns(paragraph, text)));
+    }
+
+    /**
+     * 找出段落正文里被红色（非默认黑/白）字体或 Word 字符下划线标记的字符位置。
+     * 先按 run 原文在最终行文本中定位，定位不到就退回去掉首尾空白的 run 文本；找不到时跳过该 run。
+     */
+    private static BitSet markedRuns(XWPFParagraph paragraph, String lineText) {
+        BitSet marked = new BitSet();
+        if (lineText == null || lineText.isEmpty()) {
+            return marked;
+        }
+        int cursor = 0;
+        for (XWPFRun run : paragraph.getRuns()) {
+            String runText = run.text();
+            if (runText == null || runText.isEmpty()) {
+                continue;
+            }
+            runText = runText.replace('\u3000', ' ');
+            int index = lineText.indexOf(runText, cursor);
+            if (index < 0) {
+                String trimmed = runText.strip();
+                if (!trimmed.isEmpty()) {
+                    index = lineText.indexOf(trimmed, cursor);
+                    runText = trimmed;
+                }
+            }
+            if (index < 0) {
+                continue;
+            }
+            if (isMarkedRun(run)) {
+                marked.set(index, index + runText.length());
+            }
+            cursor = index + runText.length();
+        }
+        return marked;
+    }
+
+    /** 红色等非默认字体颜色，或 Word 字符下划线，都作为答案标记。 */
+    private static boolean isMarkedRun(XWPFRun run) {
+        UnderlinePatterns underline = run.getUnderline();
+        if (underline != null && underline != UnderlinePatterns.NONE) {
+            return true;
+        }
+        String color = run.getColor();
+        return color != null && !color.isBlank()
+                && !"auto".equalsIgnoreCase(color)
+                && !"000000".equalsIgnoreCase(color)
+                && !"FFFFFF".equalsIgnoreCase(color);
     }
 
     /** 取一个段落元素里全部文字节点的内容，用来读文本框里的段落。 */

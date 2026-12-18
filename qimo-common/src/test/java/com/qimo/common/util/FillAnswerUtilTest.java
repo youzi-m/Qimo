@@ -43,24 +43,71 @@ class FillAnswerUtilTest {
     }
 
     @Test
-    void judgeIsCaseAndWidthSensitiveAndKeepsInnerSpaces() {
+    void judgeIsCaseSensitiveAndKeepsInnerSpaces() {
         assertTrue(FillAnswerUtil.judge("北京|上海", "北京|上海"));
         assertTrue(FillAnswerUtil.judge(" 北京 | 上海 ", "北京|上海"));
         assertFalse(FillAnswerUtil.judge("not found", "Not Found"));
-        assertFalse(FillAnswerUtil.judge("Ａ", "A"));
         assertFalse(FillAnswerUtil.judge("a  b", "a b"));
     }
 
     @Test
-    void judgeComparesOnlyBlanksWithStandardAnswer() {
-        // 标准答案 12|：第 2 空待补，不参与比较
-        assertTrue(FillAnswerUtil.judge("12|随便写什么", "12|"));
-        assertFalse(FillAnswerUtil.judge("13|随便写什么", "12|"));
-        // 第 1 空待补，只比第 2 空
-        assertTrue(FillAnswerUtil.judge("随便|上海", "|上海"));
-        assertFalse(FillAnswerUtil.judge("随便|北京", "|上海"));
-        // 没有任何标准答案：调用方应判为待补题，judge 返回 false
+    void judgeTreatsFullWidthAsciiAsHalfWidth() {
+        // 手机输入法打出的全角字母、数字、括号、标点与半角判为相同
+        assertTrue(FillAnswerUtil.judge("Ａ", "A"));
+        assertTrue(FillAnswerUtil.judge("skew（）", "skew()"));
+        assertTrue(FillAnswerUtil.judge("ｈ２ｏ|１２", "h2o|12"));
+        assertTrue(FillAnswerUtil.judge("a,b", "a，b"));
+        assertTrue(FillAnswerUtil.judge("a　b", "a b"));
+        // 大小写仍区分；中文句号、顿号不在全角 ASCII 区，不归一
+        assertFalse(FillAnswerUtil.judge("ａ", "A"));
+        assertFalse(FillAnswerUtil.judge("北京。", "北京."));
+        assertFalse(FillAnswerUtil.judge("甲、乙", "甲,乙"));
+    }
+
+    @Test
+    void toHalfWidthOnlyMapsFullWidthAsciiAndIdeographicSpace() {
+        assertEquals("ABC123(),;:!?", FillAnswerUtil.toHalfWidth("ＡＢＣ１２３（），；：！？"));
+        assertEquals("a b", FillAnswerUtil.toHalfWidth("a　b"));
+        assertEquals("北京。、", FillAnswerUtil.toHalfWidth("北京。、"));
+        assertNull(FillAnswerUtil.toHalfWidth(null));
+    }
+
+    @Test
+    void errorMessagesExplainWhyAnswerIsInvalid() {
+        assertEquals("本题有 2 个空，提交的答案是 1 段", FillAnswerUtil.userAnswerError("北京", 2));
+        assertEquals("第 2 空还没有填写", FillAnswerUtil.userAnswerError("北京| ", 2));
+        assertEquals("答案不能为空", FillAnswerUtil.userAnswerError(" ", 1));
+        assertEquals("答案总长不能超过 256 个字符",
+                FillAnswerUtil.userAnswerError("a".repeat(257), 1));
+        assertNull(FillAnswerUtil.userAnswerError("北京|上海", 2));
+
+        assertEquals("本题只有 2 个空，答案却有 3 段", FillAnswerUtil.standardAnswerError("1|2|3", 2));
+        assertEquals("至少要填写一个空的答案", FillAnswerUtil.standardAnswerError(";", 2));
+        assertEquals("答案总长不能超过 256 个字符",
+                FillAnswerUtil.standardAnswerError("a".repeat(255) + "|b", 2));
+        assertNull(FillAnswerUtil.standardAnswerError("12", 2));
+    }
+
+    @Test
+    void judgeRequiresCompleteStandardAnswer() {
+        // 任一空没有标准答案 → 整题待补，judge 一律 false
+        assertFalse(FillAnswerUtil.judge("12|随便写什么", "12|"));
+        assertFalse(FillAnswerUtil.judge("12|4", "12|"));
+        assertFalse(FillAnswerUtil.judge("随便|上海", "|上海"));
         assertFalse(FillAnswerUtil.judge("甲|乙", "|"));
+        assertFalse(FillAnswerUtil.judge("甲|乙", "甲||乙"));
+    }
+
+    @Test
+    void completeStandardAnswerRequiresNoEmptySegment() {
+        assertTrue(FillAnswerUtil.isComplete("北京|上海"));
+        assertTrue(FillAnswerUtil.isComplete("北京"));
+        assertFalse(FillAnswerUtil.isComplete(null));
+        assertFalse(FillAnswerUtil.isComplete(""));
+        assertFalse(FillAnswerUtil.isComplete("12|"));
+        assertFalse(FillAnswerUtil.isComplete("|上海"));
+        assertFalse(FillAnswerUtil.isComplete("甲||乙"));
+        assertFalse(FillAnswerUtil.isComplete("|"));
     }
 
     @Test
@@ -80,6 +127,8 @@ class FillAnswerUtilTest {
         assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer("甲|乙", 2));
         assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer("甲；乙", 2));
         assertEquals("甲|乙", FillAnswerUtil.normalizeStandardAnswer(" 甲 | 乙 ", 2));
+        assertEquals("甲||乙", FillAnswerUtil.normalizeStandardAnswer("甲||乙", 3));
+        assertEquals("北京", FillAnswerUtil.normalizeStandardAnswer(" 北京 ", 1));
     }
 
     @Test

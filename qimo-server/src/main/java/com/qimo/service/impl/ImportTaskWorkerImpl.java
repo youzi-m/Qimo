@@ -3,6 +3,7 @@ package com.qimo.service.impl;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.constant.QuestionTypeConstant;
 import com.qimo.common.util.ChooseAnswerUtil;
+import com.qimo.common.util.FillAnswerUtil;
 import com.qimo.common.exception.BaseException;
 import com.qimo.json.OptionJson;
 import com.qimo.mapper.ImportTaskMapper;
@@ -127,7 +128,11 @@ public class ImportTaskWorkerImpl implements ImportTaskWorker {
                 String answer = QuestionTypeConstant.FILL.equals(task.getQuestionType())
                         ? candidate.getRawAnswer()
                         : ChooseAnswerUtil.normalize(candidate.getRawAnswer());
-                if (answer == null) {
+                boolean pending = answer == null;
+                if (!pending && QuestionTypeConstant.FILL.equals(task.getQuestionType())) {
+                    pending = !FillAnswerUtil.isComplete(answer);
+                }
+                if (pending) {
                     pendingAnswerCount++;
                 }
                 questions.add(Question.builder()

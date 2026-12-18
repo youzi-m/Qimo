@@ -147,14 +147,20 @@ class QuizServiceImplFillSubmitTest {
     }
 
     @Test
-    void partialStandardAnswerIgnoresPendingBlank() {
-        question.setAnswer("12|");   // 第 2 空待补
+    void partialStandardAnswerMakesWholeQuestionPending() {
+        question.setAnswer("12|");   // 第 2 空待补：整题不参与判分
 
         AnswerResultVO result = service.submitAnswer(SESSION_ID, dto("12|随便写"));
 
-        assertTrue(result.getJudgeable());
-        assertTrue(result.getCorrect());
-        assertEquals("12|", result.getStandardAnswer());
+        assertFalse(result.getJudgeable());
+        assertNull(result.getCorrect());
+        assertNull(result.getStandardAnswer());
+
+        ArgumentCaptor<AnswerRecord> captor = ArgumentCaptor.forClass(AnswerRecord.class);
+        verify(answerRecordMapper).insert(captor.capture());
+        assertNull(captor.getValue().getCorrect());
+        verify(wrongQuestionMapper, never()).upsert(any());
+        verify(wrongQuestionMapper, never()).deleteByUserAndQuestion(any(), any());
     }
 
     @Test
@@ -162,12 +168,25 @@ class QuizServiceImplFillSubmitTest {
         BaseException missing = assertThrows(BaseException.class,
                 () -> service.submitAnswer(SESSION_ID, dto("7")));
         assertEquals("A0404", missing.getCode());
+        assertEquals("本题有 2 个空，提交的答案是 1 段", missing.getMessage());
 
         BaseException emptyPart = assertThrows(BaseException.class,
                 () -> service.submitAnswer(SESSION_ID, dto("7| ")));
         assertEquals("A0404", emptyPart.getCode());
+        assertEquals("第 2 空还没有填写", emptyPart.getMessage());
 
         verify(answerRecordMapper, never()).insert(any());
+    }
+
+    @Test
+    void fullWidthInputIsJudgedCorrectButStoredAsTyped() {
+        AnswerResultVO result = service.submitAnswer(SESSION_ID, dto("７|１２"));
+
+        assertTrue(result.getCorrect());
+        assertEquals("７|１２", result.getUserAnswer());
+        ArgumentCaptor<AnswerRecord> captor = ArgumentCaptor.forClass(AnswerRecord.class);
+        verify(answerRecordMapper).insert(captor.capture());
+        assertEquals("７|１２", captor.getValue().getUserAnswer());
     }
 
     @Test
@@ -206,7 +225,7 @@ class QuizServiceImplFillSubmitTest {
 
     @Test
     void questionResponseCarriesTypeAndFillWithCommaStaysNotMultiple() {
-        question.setAnswer("北京,上海");
+        question.setAnswer("北京,上海|4");
         when(questionMapper.selectBySessionPosition(SESSION_ID, 1)).thenReturn(question);
 
         QuizQuestionPageVO page = service.getQuestionAt(SESSION_ID, 1);
@@ -215,6 +234,24 @@ class QuizServiceImplFillSubmitTest {
         assertFalse(page.getQuestion().getMultiple());
         assertTrue(page.getQuestion().getOptions().isEmpty());
         assertNull(page.getQuestion().getMyAnswer());
+    }
+
+    @Test
+    void answeredPartialStandardQuestionHidesJudgeFields() {
+        question.setAnswer("12|");
+        AnswerRecord oldRecord = AnswerRecord.builder()
+                .id(1L).sessionId(SESSION_ID).userId(USER_ID).libraryId(LIBRARY_ID)
+                .questionId(QUESTION_ID).userAnswer("12|4").correct(true).build();
+        when(answerRecordMapper.selectBySessionAndQuestion(SESSION_ID, QUESTION_ID))
+                .thenReturn(oldRecord);
+        when(questionMapper.selectBySessionPosition(SESSION_ID, 1)).thenReturn(question);
+
+        QuizQuestionPageVO page = service.getQuestionAt(SESSION_ID, 1);
+
+        assertFalse(page.getQuestion().getJudgeable());
+        assertNull(page.getQuestion().getCorrect());
+        assertNull(page.getQuestion().getStandardAnswer());
+        assertEquals("12|4", page.getQuestion().getMyAnswer());
     }
 
     @Test

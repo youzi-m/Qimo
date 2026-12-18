@@ -10,7 +10,10 @@ import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -59,6 +62,15 @@ public class FillParser implements DocxQuestionParser {
     private static final Pattern FILLER_TRAILING = Pattern.compile("(?:\\s*[·•‧・…∙⋅]){2,}$");
     /** 规范答案上限，与 question.answer 等列的 varchar(256) 对齐。 */
     private static final int MAX_ANSWER_LENGTH = 256;
+    /** 字体颜色 / Word 字符下划线标记出来的答案片段（由 annotate 加在题干文本里）。 */
+    private static final char MARK_OPEN = '\uE000';
+    private static final char MARK_CLOSE = '\uE001';
+    /** 预处理后，标记片段在题干里替换成这个占位符，再统一扫描空位。 */
+    private static final char MARK_TOKEN = '\uE002';
+    /** 旧版下划线配对启发式：中间文字里出现这些句读标点就不配对（顿号不算）。 */
+    private static final String PUNCT = "。，；：？！";
+    /** 旧版下划线配对启发式：单个字的连接词不当作内联答案。 */
+    private static final String CONNECTORS = "和与或及";
 
     /**
      * 一段正文的类型标签。和选择题解析器相同的分类顺序：空 → 页码 → 区块标题 → 题号 → 选项 → 答案 → 正文。
@@ -108,6 +120,7 @@ public class FillParser implements DocxQuestionParser {
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
             String text = line.text();
+            String annotated = annotate(line);
             // 跳过空段看下一个非空段，避免区块标题与题号之间夹空行时漏判
             Line next = null;
             for (int j = i + 1; j < lines.size(); j++) {
@@ -123,6 +136,7 @@ public class FillParser implements DocxQuestionParser {
                 Long lead = digit.matches() ? parseLong(digit.group(1)) : null;
                 if (lead != null && lead == expected) {
                     text = digit.group(1) + ". " + digit.group(2) + digit.group(3);
+                    annotated = text;
                     kind = Kind.NUMBER;
                 }
             }
@@ -134,7 +148,7 @@ public class FillParser implements DocxQuestionParser {
                 if (kind == Kind.NUMBER && draft != null && draft.phase == Phase.STEM
                         && smallerThanExpected(text, expected)) {
                     // 当前题还在写题干时，题号回退（如题干里手打的 1.、2. 条目）并入题干
-                    draft.appendStem(text);
+                    draft.appendStem(annotated);
                     continue;
                 }
                 if (finish(draft, errors, result, region)) {
@@ -146,7 +160,7 @@ public class FillParser implements DocxQuestionParser {
                     region = sectionKind(text);
                     continue;
                 }
-                Matcher number = NUMBER.matcher(text);
+                Matcher number = NUMBER.matcher(annotated);
                 number.matches();
                 numberLines++;
                 String digits = number.group(1) != null ? number.group(1) : number.group(2);
@@ -212,7 +226,7 @@ public class FillParser implements DocxQuestionParser {
                 }
                 case TEXT -> {
                     if (draft.phase == Phase.STEM) {
-                        draft.appendStem(text);
+                        draft.appendStem(annotated);
                     } else {
                         draft.errors.add(line.number(), "答案或解析之后出现正文；若是新题，请补题号");
                     }
@@ -368,48 +382,269 @@ public class FillParser implements DocxQuestionParser {
     private record BlankScan(String stem, List<String> inline) {
     }
 
+    /** 颜色 / Word 字符下划线标记的文本片段，在 scanBlanks 前先包上哨兵字符。 */
+    private static String annotate(Line line) {
+        String text = line.text();
+        if (line.marked() == null || line.marked().isEmpty()) {
+            return text;
+        }
+        BitSet inParen = new BitSet(text.length());
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '（' || c == '(') {
+                int close = findClosing(text, i);
+                if (close > i) {
+                    inParen.set(i, close + 1);
+                    i = close + 1;
+                    continue;
+                }
+            }
+            i++;
+        }
+        StringBuilder out = new StringBuilder(text.length() + 8);
+        boolean open = false;
+        for (int j = 0; j < text.length(); j++) {
+            boolean marked = line.marked().get(j) && !inParen.get(j);
+            if (marked && !open) {
+                out.append(MARK_OPEN);
+            } else if (!marked && open) {
+                out.append(MARK_CLOSE);
+            }
+            out.append(text.charAt(j));
+            open = marked;
+        }
+        if (open) {
+            out.append(MARK_CLOSE);
+        }
+        return out.toString();
+    }
+
+    /** 标记片段换成 token 后的文本 + 按出现顺序排列的内联答案。 */
+    private record MarkedSplit(String text, List<String> answers) {
+    }
+
+    /** 旧版启发式配对出来的一组空位：结束下标 + 每个空的答案。 */
+    private record UnderscorePair(int end, List<String> answers) {
+    }
+
     /**
-     * 题干扫描：按出现顺序找出所有空位，同时把括号里的内联答案抹成空括号占位。
+     * 把颜色 / Word 下划线标记的片段（含紧贴它的字面空位下划线）替换成 MARK_TOKEN。
+     * 标记片段的文字先 strip，空片段忽略。
+     */
+    private static MarkedSplit extractMarked(String stem) {
+        StringBuilder text = new StringBuilder();
+        List<String> answers = new ArrayList<>();
+        int i = 0;
+        int n = stem.length();
+        while (i < n) {
+            char c = stem.charAt(i);
+            if (c == '_') {
+                int runEnd = i;
+                while (runEnd < n && stem.charAt(runEnd) == '_') {
+                    runEnd++;
+                }
+                if (runEnd - i >= 2 && runEnd < n && stem.charAt(runEnd) == MARK_OPEN) {
+                    int close = stem.indexOf(MARK_CLOSE, runEnd + 1);
+                    if (close > runEnd) {
+                        String content = stem.substring(runEnd + 1, close).strip();
+                        if (!content.isEmpty()) {
+                            text.append(MARK_TOKEN);
+                            answers.add(content);
+                            i = afterMarked(stem, close + 1);
+                            continue;
+                        }
+                    }
+                }
+                text.append(stem, i, runEnd);
+                i = runEnd;
+                continue;
+            }
+            if (c == MARK_OPEN) {
+                int close = stem.indexOf(MARK_CLOSE, i + 1);
+                if (close < 0) {
+                    i++;
+                    continue;
+                }
+                String content = stem.substring(i + 1, close).strip();
+                if (!content.isEmpty()) {
+                    text.append(MARK_TOKEN);
+                    answers.add(content);
+                    i = afterMarked(stem, close + 1);
+                    continue;
+                }
+                i = close + 1;
+                continue;
+            }
+            if (c == MARK_CLOSE) {
+                i++;
+                continue;
+            }
+            text.append(c);
+            i++;
+        }
+        return new MarkedSplit(text.toString(), answers);
+    }
+
+    /** 标记片段后面紧跟的下划线组也属于这个空位（至少 2 个才吸收）。 */
+    private static int afterMarked(String stem, int from) {
+        int end = from;
+        while (end < stem.length() && stem.charAt(end) == '_') {
+            end++;
+        }
+        return end - from >= 2 ? end : from;
+    }
+
+    /**
+     * 旧版启发式：只用于没有颜色、没有 Word 下划线格式的字面下划线夹文字。
+     * 相邻两组下划线中间的 mid 非空、不含 。，；：？！、不是单字 和/与/或/及，
+     * 就合成一个内联答案；顿号拆成多个空。返回起点 → (结束下标, 答案列表)。
+     */
+    private static Map<Integer, UnderscorePair> pairUnderscores(String text) {
+        List<int[]> groups = new ArrayList<>();
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '（' || c == '(') {
+                int close = findClosing(text, i);
+                if (close > i) {
+                    i = close + 1;
+                    continue;
+                }
+            }
+            if (c == '_') {
+                int j = i;
+                while (j < text.length() && text.charAt(j) == '_') {
+                    j++;
+                }
+                if (j - i >= 2) {
+                    groups.add(new int[]{i, j});
+                }
+                i = j;
+                continue;
+            }
+            i++;
+        }
+        Map<Integer, UnderscorePair> pairs = new HashMap<>();
+        int gi = 0;
+        while (gi < groups.size()) {
+            int[] g1 = groups.get(gi);
+            if (gi + 1 < groups.size()) {
+                int[] g2 = groups.get(gi + 1);
+                String mid = text.substring(g1[1], g2[0]).strip();
+                if (isUnderscoreInline(mid)) {
+                    pairs.put(g1[0], new UnderscorePair(g2[1], splitUnderscoreAnswer(mid)));
+                    gi += 2;
+                    continue;
+                }
+            }
+            gi++;
+        }
+        return pairs;
+    }
+
+    /** 旧版启发式：mid 非空、无句读标点（顿号不算）、不是单字连接词；不能含颜色标记 token。 */
+    private static boolean isUnderscoreInline(String mid) {
+        if (mid.isEmpty() || mid.indexOf(MARK_TOKEN) >= 0) {
+            return false;
+        }
+        if (mid.codePoints().noneMatch(Character::isLetterOrDigit)) {
+            // 「______、______」这种只有顿号/空白的间隔不能当答案，仍算两个空位
+            return false;
+        }
+        for (int i = 0; i < mid.length(); i++) {
+            if (PUNCT.indexOf(mid.charAt(i)) >= 0) {
+                return false;
+            }
+        }
+        return !(mid.length() == 1 && CONNECTORS.indexOf(mid.charAt(0)) >= 0);
+    }
+
+    /** 旧版顿号拆空：`A、B` → [A, B]；全是空项时回退为原文。 */
+    private static List<String> splitUnderscoreAnswer(String text) {
+        List<String> out = new ArrayList<>();
+        for (String part : text.split("、", -1)) {
+            String value = part.strip();
+            if (!value.isEmpty()) {
+                out.add(value);
+            }
+        }
+        if (out.isEmpty()) {
+            out.add(text);
+        }
+        return out;
+    }
+
+    /**
+     * 题干扫描：按出现顺序找出所有空位，同时把内联答案抹成占位。
      * <ul>
-     *   <li>连续 2 个及以上下划线 = 1 个空位（没有内联答案）。</li>
-     *   <li>括号按嵌套层数配对（全角、半角都参与计数），所以「（··· skew() ··· ）」是一个空位。</li>
-     *   <li>括号内容先去首尾填充点；空的 / 只有下划线的 = 待补空；分数的原样留在题干；其余就是内联答案。</li>
+     *   <li>连续 2 个及以上下划线 = 普通空位；黑色字面下划线夹文字时按旧版启发式配对。</li>
+     *   <li>红色 / Word 字符下划线标记的片段 = 带内联答案的空位；紧贴它的字面空位下划线一起吸收。</li>
+     *   <li>括号按嵌套层数配对，括号内容按原规则判空 / 分数 / 内联答案。</li>
      * </ul>
      */
     private static BlankScan scanBlanks(String stem) {
         List<String> inline = new ArrayList<>();
         StringBuilder normalized = new StringBuilder();
+        MarkedSplit split = extractMarked(stem);
+        String text = split.text();
+        Map<Integer, UnderscorePair> pairs = pairUnderscores(text);
+        int tokenIndex = 0;
         int i = 0;
-        while (i < stem.length()) {
-            char c = stem.charAt(i);
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == MARK_TOKEN) {
+                if (tokenIndex < split.answers().size()) {
+                    inline.add(split.answers().get(tokenIndex));
+                }
+                tokenIndex++;
+                normalized.append("（ ）");
+                i++;
+                continue;
+            }
             if (c == '_') {
                 int j = i;
-                while (j < stem.length() && stem.charAt(j) == '_') {
+                while (j < text.length() && text.charAt(j) == '_') {
                     j++;
                 }
-                if (j - i >= 2) {
-                    inline.add(null);
+                if (j - i < 2) {
+                    normalized.append(text, i, j);
+                    i = j;
+                    continue;
                 }
-                normalized.append(stem, i, j);
+                UnderscorePair pair = pairs.get(i);
+                if (pair != null) {
+                    for (int k = 0; k < pair.answers().size(); k++) {
+                        if (k > 0) {
+                            normalized.append('、');
+                        }
+                        inline.add(pair.answers().get(k));
+                        normalized.append("（ ）");
+                    }
+                    i = pair.end();
+                    continue;
+                }
+                inline.add(null);
+                normalized.append(text, i, j);
                 i = j;
                 continue;
             }
             if (c == '（' || c == '(') {
-                int close = findClosing(stem, i);
+                int close = findClosing(text, i);
                 if (close < 0) {
                     normalized.append(c);
                     i++;
                     continue;
                 }
-                String content = stripFiller(stem.substring(i + 1, close));
+                String content = stripFiller(text.substring(i + 1, close));
                 if (content.isEmpty() || UNDERSCORES_ONLY.matcher(content).matches()) {
                     inline.add(null);
-                    normalized.append(c).append(' ').append(stem.charAt(close));
+                    normalized.append(c).append(' ').append(text.charAt(close));
                 } else if (SCORE.matcher(content).matches()) {
-                    normalized.append(stem, i, close + 1);
+                    normalized.append(text, i, close + 1);
                 } else {
                     inline.add(content);
-                    normalized.append(c).append(' ').append(stem.charAt(close));
+                    normalized.append(c).append(' ').append(text.charAt(close));
                 }
                 i = close + 1;
                 continue;

@@ -93,6 +93,32 @@ class FillParserTest {
     }
 
     @Test
+    void parsesRedWordUnderlinedAndLiteralUnderscoreInlineAnswers() throws Exception {
+        ParseResult result = parse("填空13-合规-颜色与下划线内联.docx");
+        List<QuestionCandidateDTO> questions = result.questions();
+
+        assertEquals(9, questions.size());
+        assertEquals(Arrays.asList("阻塞", "阻塞", "阻塞", "阻塞", "甲|乙",
+                        "和", "阻塞", "A|B", "甲|乙"),
+                questions.stream().map(QuestionCandidateDTO::getRawAnswer).toList());
+        assertEquals("在进程状态转换中，不可能直接从（ ）状态转换到执行状态。",
+                questions.get(0).getStem());
+        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(1).getStem());
+        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(2).getStem());
+        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(3).getStem());
+        // 黑字连接词受旧版启发式保护：仍是两个空，由答案行补齐
+        assertEquals("甲___和___乙。", questions.get(4).getStem());
+        // 红字连接词是强信号：一个空、答案“和”
+        assertEquals("连词（ ）表示并列。", questions.get(5).getStem());
+        // Word 下划线 + 字面下划线同时出现，只算一个空
+        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(6).getStem());
+        // 旧版顿号拆多空
+        assertEquals("请填写（ ）、（ ）。", questions.get(7).getStem());
+        // 黑字中间含句读标点 → 不配对
+        assertEquals("甲___。___乙。", questions.get(8).getStem());
+    }
+
+    @Test
     void filtersChoiceAndShortAnswerBlocksBySectionTitles() throws Exception {
         ParseResult result = parse("填空03-合规-混排章节.docx");
 

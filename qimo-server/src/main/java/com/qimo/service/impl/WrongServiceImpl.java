@@ -169,10 +169,10 @@ public class WrongServiceImpl implements WrongService {
                     .list(List.of())
                     .build();
         }
-
+        int offset = (currentPage - 1) * pageSize;
         // 4. 按题库 seq 升序分页取题
         List<WrongQuestionRow> rows = wrongQuestionMapper.selectWrongQuestionRows(
-                UserContext.getUserId(), libraryId, (currentPage - 1) * pageSize, pageSize);
+                UserContext.getUserId(), libraryId, offset, pageSize);
 
         // 5. 组装列表；选项 JSON 解析失败时返回空列表，不让单条脏数据拖垮整页
         List<WrongQuestionVO> items = new ArrayList<>(rows.size());

@@ -16,11 +16,16 @@
     </insert>
 
     <!-- 按题库分组统计；详情传一个 id，列表传当前页的 id，共用这一条 -->
-    <!-- COUNT(answer) 自动跳过 NULL，同时得到总数与有答案数 -->
+    <!-- 有标准答案 = 答案非空且没有空段：填空题有一个空段（如 12| 或 |上海）就算待补 -->
     <select id="countAnswerStatByLibraries" resultType="java.util.Map">
         select library_id   as libraryId,
                count(*)     as total,
-               count(answer) as withAnswer
+               count(case when answer is not null
+                                and answer != ''
+                                and answer not like '|%'
+                                and answer not like '%|'
+                                and answer not like '%||%'
+                          then 1 end) as withAnswer
         from question
         where library_id in
         <foreach collection="libraryIds" item="id" open="(" separator="," close=")">
@@ -106,12 +111,17 @@
         order by sq.position asc
     </select>
 
-    <!-- 结果页：会话内题目无标准答案的题数，不论是否作答 -->
+    <!-- 结果页：会话内无完整标准答案的题数（整题无答案，或填空题有空段），不论是否作答 -->
     <select id="countUnjudgedBySession" resultType="int">
         select count(*)
         from session_question sq
         join question q on q.id = sq.question_id
-        where sq.session_id = #{sessionId} and q.answer is null
+        where sq.session_id = #{sessionId}
+          and (q.answer is null
+               or q.answer = ''
+               or q.answer like '|%'
+               or q.answer like '%|'
+               or q.answer like '%||%')
     </select>
 
 </mapper>

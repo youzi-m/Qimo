@@ -443,7 +443,9 @@ public class QuizServiceImpl implements QuizService {
             int blankCount = FillAnswerUtil.countBlanks(question.getStem());
             userAnswer = FillAnswerUtil.normalizeUserAnswer(dto.getUserAnswer(), blankCount);
             if (userAnswer == null) {
-                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID);
+                // 带上具体原因（段数不对 / 第 N 空没填 / 超长），前端直接提示
+                throw new BaseException(CodeEnum.ANSWER_FORMAT_INVALID,
+                        FillAnswerUtil.userAnswerError(dto.getUserAnswer(), blankCount));
             }
         } else {
             // 选择题：答案只允许字母与分隔符，出现其他字符说明传了脏数据
@@ -462,8 +464,8 @@ public class QuizServiceImpl implements QuizService {
             return buildAnswerResult(existing, question);
         }
 
-        // 5. 判分：待补答案的题不判分；填空按空位逐空比较，只比有标准答案的空
-        boolean judgeable = question.getAnswer() != null;
+        // 5. 判分：待补答案的题不判分；填空必须所有空都有标准答案才可判分
+        boolean judgeable = isJudgeable(question);
         Boolean correct = null;
         if (judgeable) {
             correct = QuestionTypeConstant.FILL.equals(question.getType())
@@ -792,10 +794,11 @@ public class QuizServiceImpl implements QuizService {
         String myAnswer = null;
         String standardAnswer = null;
         Boolean correct = null;
+        boolean judgeable = isJudgeable(question);
         if (answered) {
             myAnswer = record.getUserAnswer();
-            standardAnswer = question.getAnswer();
-            correct = record.getCorrect();
+            standardAnswer = judgeable ? question.getAnswer() : null;
+            correct = judgeable ? record.getCorrect() : null;
         }
 
         return QuizQuestionVO.builder()
@@ -806,7 +809,7 @@ public class QuizServiceImpl implements QuizService {
                 .options(OptionJson.parse(question.getOptions()))
                 .multiple(QuestionTypeConstant.CHOICE.equals(question.getType())
                         && isMultiple(question.getAnswer()))
-                .judgeable(question.getAnswer() != null)
+                .judgeable(judgeable)
                 .myAnswer(myAnswer)
                 .standardAnswer(standardAnswer)
                 .correct(correct)
@@ -815,13 +818,21 @@ public class QuizServiceImpl implements QuizService {
 
     /** 组装作答结果；待补答案的题不返回正确答案。 */
     private AnswerResultVO buildAnswerResult(AnswerRecord record, Question question) {
-        boolean judgeable = question.getAnswer() != null;
+        boolean judgeable = isJudgeable(question);
         return AnswerResultVO.builder()
                 .judgeable(judgeable)
-                .correct(record.getCorrect())
+                .correct(judgeable ? record.getCorrect() : null)
                 .userAnswer(record.getUserAnswer())
                 .standardAnswer(judgeable ? question.getAnswer() : null)
                 .build();
+    }
+
+    /** 可判分：选择题有标准答案即可；填空必须所有空都有标准答案，任一空待补则整题不判分。 */
+    private boolean isJudgeable(Question question) {
+        if (QuestionTypeConstant.FILL.equals(question.getType())) {
+            return FillAnswerUtil.isComplete(question.getAnswer());
+        }
+        return question.getAnswer() != null;
     }
 
     /** 按 id 查题目，查不到说明数据异常。 */
