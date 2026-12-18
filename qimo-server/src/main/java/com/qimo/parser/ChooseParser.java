@@ -14,13 +14,15 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * DOCX 选择题解析器。
  * <p>只认显式标记，不做归属推断：题号决定一道题从哪开始，选项标记决定哪些是选项，
- * 答案行和括号答案决定标准答案。
+ * 答案行、括号答案或红色字体标记的选项决定标准答案（Word 下划线不算选择题选项答案）。
  * <p>读取阶段吃掉 Word 的排版习惯：自动编号还原成文字，表格和文本框读出文字，图片跳过，
  * 这些都不导致失败。校验只针对选择题：选择题内容对不上时收集成错误并整份拒绝，
  * 不生成「看起来成功、实际错位」的题库；题型不符的题目整块跳过，不追究其中的格式问题。
@@ -185,7 +187,12 @@ public class ChooseParser implements DocxQuestionParser {
                     draft.appendStem(content.substring(0, optionStart).strip());
                     draft.hasOptionMarker = true;
                     draft.phase = Phase.OPTIONS;
-                    scanOptions(new Line(line.number(), content.substring(optionStart)), draft);
+                    if (text.equals(line.text())) {
+                        int leading = number.group(3).length() - number.group(3).stripLeading().length();
+                        scanOptions(sliceLine(line, number.start(3) + leading + optionStart), draft);
+                    } else {
+                        scanOptions(new Line(line.number(), content.substring(optionStart)), draft);
+                    }
                 } else {
                     draft.appendStem(content);
                 }
@@ -247,6 +254,9 @@ public class ChooseParser implements DocxQuestionParser {
                                     + "请补上「答案：」前缀，或删除这一行");
                         } else {
                             // 选项太长被换行拆开：没有标记的后半句并入上一个选项
+                            if (!draft.options.isEmpty() && hasRed(line, 0, text.length())) {
+                                draft.redOptions.add((char) ('A' + draft.options.size() - 1));
+                            }
                             draft.appendToLastOption(text);
                         }
                     } else {
@@ -356,6 +366,7 @@ public class ChooseParser implements DocxQuestionParser {
         Matcher mark = MARK.matcher(text);
         mark.lookingAt();
         char key = mark.group(1).charAt(0);
+        int markerStart = mark.start();
         char expected = (char) ('A' + draft.options.size());
         if (expected > 'F') {
             draft.errors.add(line.number(), "选择题最多六个选项（A～F）");
@@ -372,10 +383,12 @@ public class ChooseParser implements DocxQuestionParser {
         while (true) {
             int end = text.length();
             int nextStart = -1;
+            int nextMarkerStart = -1;
             if (key < 'F') {
                 for (boolean found = mark.find(start); found; found = mark.find()) {
                     if (mark.group(1).charAt(0) == key + 1 && !insideAny(inline, mark.start())) {
                         end = mark.start();
+                        nextMarkerStart = mark.start();
                         nextStart = mark.end();
                         break;
                     }
@@ -388,12 +401,49 @@ public class ChooseParser implements DocxQuestionParser {
             // 清掉选项末尾的排版填充符，例如「短作业优先···」
             String value = FILLER.matcher(text.substring(start, end)).replaceFirst("").strip();
             draft.options.add(new OptionVO(String.valueOf(key), value));
+            if (hasRed(line, markerStart, end)) {
+                draft.redOptions.add(key);
+            }
             if (nextStart < 0) {
                 return;
             }
             key++;
             start = nextStart;
+            markerStart = nextMarkerStart;
         }
+    }
+
+    /** 复制一段 Line，同时平移 marked / red 位图（用于同一段里的多个选项）。 */
+    private static Line sliceLine(Line line, int from) {
+        String text = line.text();
+        int start = Math.max(0, Math.min(from, text.length()));
+        BitSet marked = new BitSet();
+        BitSet source = line.marked();
+        if (source != null) {
+            for (int i = source.nextSetBit(start); i >= 0 && i < text.length();
+                    i = source.nextSetBit(i + 1)) {
+                marked.set(i - start);
+            }
+        }
+        BitSet red = new BitSet();
+        BitSet sourceRed = line.red();
+        if (sourceRed != null) {
+            for (int i = sourceRed.nextSetBit(start); i >= 0 && i < text.length();
+                    i = sourceRed.nextSetBit(i + 1)) {
+                red.set(i - start);
+            }
+        }
+        return new Line(line.number(), text.substring(start), marked, red);
+    }
+
+    /** line.text() 的 [from, to) 里有没有红色字体（选择题只看红色，不看 Word 下划线）。 */
+    private static boolean hasRed(Line line, int from, int to) {
+        BitSet red = line.red();
+        if (red == null) {
+            return false;
+        }
+        int index = red.nextSetBit(Math.max(0, from));
+        return index >= 0 && index < to;
     }
 
     /**
@@ -461,6 +511,15 @@ public class ChooseParser implements DocxQuestionParser {
             // 括号在题干末尾时直接删掉，不留占位；在中间才补 ______
             boolean atEnd = draft.stem.substring(inline.end()).isBlank();
             draft.stem = inline.replaceFirst(atEnd ? "" : "______").strip();
+        }
+        // 没有答案行 / 括号答案时，用红色字体标记的选项作为答案（Word 下划线不算）
+        if ((answer == null || answer.isBlank()) && !draft.redOptions.isEmpty()) {
+            StringBuilder keys = new StringBuilder();
+            for (char key : draft.redOptions) {
+                keys.append(key);
+            }
+            answer = keys.toString();
+            line = draft.firstLine;
         }
         // 没写答案也合法，返回 null 表示「待补答案」，不报错
         if (answer == null || answer.isBlank()) {
@@ -554,6 +613,7 @@ public class ChooseParser implements DocxQuestionParser {
         private final int firstLine;                               // 起始段号，报错时指位置
         private final boolean numberRestarted;                     // 题号是否在这里重新从 1 开始
         private final List<OptionVO> options = new ArrayList<>(4); // 选项，按原文顺序
+        private final Set<Character> redOptions = new TreeSet<>(); // 被红色字体标记的选项
         private final ParseErrors errors = new ParseErrors();      // 本题自己的错误
         private Phase phase = Phase.STEM;                          // 当前阶段
         private String stem = "";                                  // 题干，可跨段

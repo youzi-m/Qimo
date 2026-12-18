@@ -44,11 +44,19 @@ final class DocxTextReader {
     private DocxTextReader() {
     }
 
-    /** 摊平后的一段正文：段号从 1 起，text 已去首尾空白并统一全角空格。marked 与 text 等长，标出红色字体或字符下划线的字符。 */
-    record Line(int number, String text, BitSet marked) {
+    /**
+     * 摊平后的一段正文：段号从 1 起，text 已去首尾空白并统一全角空格。
+     * marked = 任意非默认字体颜色或 Word 字符下划线（填空内联答案用）；
+     * red = 其中的红色字体（选择题选项答案只看红色，不看下划线）。
+     */
+    record Line(int number, String text, BitSet marked, BitSet red) {
         Line(int number, String text) {
-            this(number, text, new BitSet());
+            this(number, text, new BitSet(), new BitSet());
         }
+    }
+
+    /** 一段正文的两种标记：任意颜色/下划线并集，红色字体子集。 */
+    private record Marks(BitSet marked, BitSet red) {
     }
 
     /** 读取结果：按正文顺序的段落行 + 带下划线格式的段号集合。 */
@@ -179,17 +187,19 @@ final class DocxTextReader {
                 break;
             }
         }
-        lines.add(new Line(number, text, markedRuns(paragraph, text)));
+        Marks marks = markedRuns(paragraph, text);
+        lines.add(new Line(number, text, marks.marked(), marks.red()));
     }
 
     /**
-     * 找出段落正文里被红色（非默认黑/白）字体或 Word 字符下划线标记的字符位置。
+     * 找出段落正文里被任意非默认字体颜色或 Word 字符下划线标记的字符位置，并单独记下红色字体。
      * 先按 run 原文在最终行文本中定位，定位不到就退回去掉首尾空白的 run 文本；找不到时跳过该 run。
      */
-    private static BitSet markedRuns(XWPFParagraph paragraph, String lineText) {
+    private static Marks markedRuns(XWPFParagraph paragraph, String lineText) {
         BitSet marked = new BitSet();
+        BitSet red = new BitSet();
         if (lineText == null || lineText.isEmpty()) {
-            return marked;
+            return new Marks(marked, red);
         }
         int cursor = 0;
         for (XWPFRun run : paragraph.getRuns()) {
@@ -212,9 +222,12 @@ final class DocxTextReader {
             if (isMarkedRun(run)) {
                 marked.set(index, index + runText.length());
             }
+            if (isRedRun(run)) {
+                red.set(index, index + runText.length());
+            }
             cursor = index + runText.length();
         }
-        return marked;
+        return new Marks(marked, red);
     }
 
     /** 红色等非默认字体颜色，或 Word 字符下划线，都作为答案标记。 */
@@ -228,6 +241,24 @@ final class DocxTextReader {
                 && !"auto".equalsIgnoreCase(color)
                 && !"000000".equalsIgnoreCase(color)
                 && !"FFFFFF".equalsIgnoreCase(color);
+    }
+
+    /** 字体颜色是否为红色系（红色分量最高且不太暗）；Word 下划线不算。 */
+    private static boolean isRedRun(XWPFRun run) {
+        String color = run.getColor();
+        if (color == null || color.isBlank() || "auto".equalsIgnoreCase(color)) {
+            return false;
+        }
+        String hex = color.startsWith("#") ? color.substring(1) : color;
+        try {
+            int rgb = Integer.parseInt(hex, 16);
+            int r = (rgb >> 16) & 0xFF;
+            int g = (rgb >> 8) & 0xFF;
+            int b = rgb & 0xFF;
+            return r >= 0x80 && r > g && r > b;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 
     /** 取一个段落元素里全部文字节点的内容，用来读文本框里的段落。 */

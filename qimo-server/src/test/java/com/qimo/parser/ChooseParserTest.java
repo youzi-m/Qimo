@@ -46,7 +46,8 @@ class ChooseParserTest {
                 Arguments.of("15-合规-文本框题干.docx", 2),
                 Arguments.of("16-合规-题干含图片.docx", 2),
                 Arguments.of("19-合规-全角冒号选项.docx", 1),
-                Arguments.of("20-合规-五个选项.docx", 1)
+                Arguments.of("20-合规-五个选项.docx", 1),
+                Arguments.of("23-合规-颜色下划线选项答案.docx", 5)
         );
     }
 
@@ -142,6 +143,21 @@ class ChooseParserTest {
         List<QuestionCandidateDTO> fullWidth = parse("19-合规-全角冒号选项.docx").questions();
         assertEquals(4, fullWidth.get(0).getOptions().size());
         assertEquals("C", fullWidth.get(0).getRawAnswer());
+    }
+
+    @Test
+    void infersAnswersFromRedOptionsOnly() throws Exception {
+        List<QuestionCandidateDTO> questions = parse("23-合规-颜色下划线选项答案.docx").questions();
+
+        assertEquals(5, questions.size());
+        assertEquals("B", questions.get(0).getRawAnswer());
+        assertEquals("A", questions.get(1).getRawAnswer());
+        assertEquals("D", questions.get(2).getRawAnswer());
+        assertEquals("AC", questions.get(3).getRawAnswer());
+        // 只有 Word 下划线、没有红色：不再作为答案
+        assertNull(questions.get(4).getRawAnswer());
+        assertEquals(4, questions.get(0).getOptions().size());
+        assertEquals("jsp →", questions.get(0).getOptions().get(1).getText());
     }
 
     @Test
