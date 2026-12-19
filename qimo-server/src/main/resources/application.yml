@@ -4,6 +4,8 @@
 # ============================================================
 server:
   port: 8080
+  # 让 Tomcat 按 Spring 的 forward-headers 配置解析可信代理传来的真实客户端 IP
+  forward-headers-strategy: native
   servlet:
     context-path: /api
 
@@ -69,6 +71,16 @@ qimo:
     ttl: 604800000
     admin-ttl: 86400000
     token-name: token
+  rate-limit:
+    login:
+      limit: 60
+      window-seconds: 60
+    register:
+      limit: 10
+      window-seconds: 600
+    admin-login:
+      limit: 5
+      window-seconds: 60
   storage:
     public-base-url: https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/
     preset-avatar-prefix: static/avatar/

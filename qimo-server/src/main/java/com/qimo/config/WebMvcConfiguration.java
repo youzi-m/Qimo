@@ -2,6 +2,7 @@ package com.qimo.config;
 
 import com.qimo.interceptor.JwtTokenUserInterceptor;
 import com.qimo.interceptor.JwtTokenAdminInterceptor;
+import com.qimo.interceptor.IpRateLimitInterceptor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
@@ -21,8 +22,15 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
     @Autowired
     private JwtTokenAdminInterceptor jwtTokenAdminInterceptor;
 
+    @Autowired
+    private IpRateLimitInterceptor ipRateLimitInterceptor;
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 登录 / 注册 / 管理员登录的 IP 限流，必须在进入 Controller 之前执行
+        registry.addInterceptor(ipRateLimitInterceptor)
+                .addPathPatterns("/auth/login", "/auth/register", "/admin/login");
+
         registry.addInterceptor(jwtTokenUserInterceptor)
                 .addPathPatterns("/**")
                 // 登录、注册、微信登录不需要 token；退出登录需要当前有效 token
