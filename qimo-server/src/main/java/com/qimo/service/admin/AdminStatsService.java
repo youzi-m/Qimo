@@ -1,5 +1,6 @@
 package com.qimo.service.admin;
 
+import com.qimo.pojo.vo.AdminImportTaskStatsVO;
 import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import com.qimo.pojo.vo.AdminUserTrendVO;
@@ -25,4 +26,9 @@ public interface AdminStatsService {
      * 查询全站题库统计。
      */
     AdminLibraryStatsVO getLibraryStats();
+
+    /**
+     * 查询全站上传任务状态统计。
+     */
+    AdminImportTaskStatsVO getImportTaskStats();
 }

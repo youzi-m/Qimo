@@ -1,6 +1,7 @@
 package com.qimo.controller.admin;
 
 import com.qimo.common.result.Result;
+import com.qimo.pojo.vo.AdminImportTaskStatsVO;
 import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import com.qimo.pojo.vo.AdminUserTrendVO;
@@ -45,5 +46,13 @@ public class AdminStatsController {
     @GetMapping("/libraries")
     public Result<AdminLibraryStatsVO> getLibraryStats() {
         return Result.success(adminStatsService.getLibraryStats());
+    }
+
+    /**
+     * 全站上传任务状态统计。
+     */
+    @GetMapping("/import-tasks")
+    public Result<AdminImportTaskStatsVO> getImportTaskStats() {
+        return Result.success(adminStatsService.getImportTaskStats());
     }
 }

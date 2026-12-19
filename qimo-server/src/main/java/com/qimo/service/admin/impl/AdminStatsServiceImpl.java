@@ -2,6 +2,7 @@ package com.qimo.service.admin.impl;
 
 import com.qimo.mapper.admin.AdminStatsMapper;
 import com.qimo.pojo.dto.AdminDailyCountDTO;
+import com.qimo.pojo.vo.AdminImportTaskStatsVO;
 import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import com.qimo.pojo.vo.AdminUserTrendItemVO;
@@ -102,5 +103,13 @@ public class AdminStatsServiceImpl implements AdminStatsService {
     @Override
     public AdminLibraryStatsVO getLibraryStats() {
         return adminStatsMapper.selectLibraryStats();
+    }
+
+    /**
+     * 查询全站上传任务状态统计。
+     */
+    @Override
+    public AdminImportTaskStatsVO getImportTaskStats() {
+        return adminStatsMapper.selectImportTaskStats();
     }
 }

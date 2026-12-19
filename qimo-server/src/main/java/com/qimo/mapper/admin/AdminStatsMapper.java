@@ -1,6 +1,7 @@
 package com.qimo.mapper.admin;
 
 import com.qimo.pojo.dto.AdminDailyCountDTO;
+import com.qimo.pojo.vo.AdminImportTaskStatsVO;
 import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -51,4 +52,10 @@ public interface AdminStatsMapper {
      * SQL 见 mapper/admin/AdminStatsMapper.xml。
      */
     AdminLibraryStatsVO selectLibraryStats();
+
+    /**
+     * 全站上传任务状态统计。
+     * SQL 见 mapper/admin/AdminStatsMapper.xml。
+     */
+    AdminImportTaskStatsVO selectImportTaskStats();
 }
