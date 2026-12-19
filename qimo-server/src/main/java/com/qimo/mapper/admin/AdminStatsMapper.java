@@ -1,6 +1,7 @@
 package com.qimo.mapper.admin;
 
 import com.qimo.pojo.dto.AdminDailyCountDTO;
+import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -44,4 +45,10 @@ public interface AdminStatsMapper {
      */
     List<AdminDailyCountDTO> countWechatUsersByDay(@Param("start") LocalDateTime start,
                                                    @Param("end") LocalDateTime end);
+
+    /**
+     * 全站题库统计：题库总数、题目总数及题型分布。
+     * SQL 见 mapper/admin/AdminStatsMapper.xml。
+     */
+    AdminLibraryStatsVO selectLibraryStats();
 }

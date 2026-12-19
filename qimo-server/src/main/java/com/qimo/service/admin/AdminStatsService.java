@@ -1,5 +1,6 @@
 package com.qimo.service.admin;
 
+import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import com.qimo.pojo.vo.AdminUserTrendVO;
 
@@ -19,4 +20,9 @@ public interface AdminStatsService {
      * @param days 统计天数，只接受 7 或 30，其他值按 7 处理
      */
     AdminUserTrendVO getUserTrend(Integer days);
+
+    /**
+     * 查询全站题库统计。
+     */
+    AdminLibraryStatsVO getLibraryStats();
 }

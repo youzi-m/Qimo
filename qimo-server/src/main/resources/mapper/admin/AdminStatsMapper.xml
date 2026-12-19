@@ -36,4 +36,13 @@
         ORDER BY DATE(create_time)
     </select>
 
+    <!-- 题库统计：total/choice/fill 来自 library；questions 按接口契约取 question 表总行数 -->
+    <select id="selectLibraryStats" resultType="com.qimo.pojo.vo.AdminLibraryStatsVO">
+        SELECT COUNT(*) AS total,
+               (SELECT COUNT(*) FROM question) AS questions,
+               COUNT(CASE WHEN question_type = 'choice' THEN 1 END) AS choice,
+               COUNT(CASE WHEN question_type = 'fill' THEN 1 END) AS fill
+        FROM library
+    </select>
+
 </mapper>

@@ -2,6 +2,7 @@ package com.qimo.service.admin.impl;
 
 import com.qimo.mapper.admin.AdminStatsMapper;
 import com.qimo.pojo.dto.AdminDailyCountDTO;
+import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import com.qimo.pojo.vo.AdminUserTrendItemVO;
 import com.qimo.pojo.vo.AdminUserTrendVO;
@@ -93,5 +94,13 @@ public class AdminStatsServiceImpl implements AdminStatsService {
             }
         }
         return result;
+    }
+
+    /**
+     * 查询全站题库统计：题库总数、题目总数及题型分布。
+     */
+    @Override
+    public AdminLibraryStatsVO getLibraryStats() {
+        return adminStatsMapper.selectLibraryStats();
     }
 }

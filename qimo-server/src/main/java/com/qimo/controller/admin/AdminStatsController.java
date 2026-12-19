@@ -1,6 +1,7 @@
 package com.qimo.controller.admin;
 
 import com.qimo.common.result.Result;
+import com.qimo.pojo.vo.AdminLibraryStatsVO;
 import com.qimo.pojo.vo.AdminUserStatsVO;
 import com.qimo.pojo.vo.AdminUserTrendVO;
 import com.qimo.service.admin.AdminStatsService;
@@ -36,5 +37,13 @@ public class AdminStatsController {
     public Result<AdminUserTrendVO> getUserTrend(
             @RequestParam(value = "days", required = false) Integer days) {
         return Result.success(adminStatsService.getUserTrend(days));
+    }
+
+    /**
+     * 全站题库统计。
+     */
+    @GetMapping("/libraries")
+    public Result<AdminLibraryStatsVO> getLibraryStats() {
+        return Result.success(adminStatsService.getLibraryStats());
     }
 }
