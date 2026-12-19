@@ -19,6 +19,9 @@ public class JwtProperties {
     /** 有效期（毫秒），默认 7 天 */
     private long ttl = 604800000L;
 
+    /** 管理员 token 有效期（毫秒），默认 24 小时 */
+    private long adminTtl = 86400000L;
+
     /** 请求头名称 */
     private String tokenName = "token";
 }

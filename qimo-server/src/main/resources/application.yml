@@ -67,6 +67,7 @@ qimo:
   jwt:
     secret: ${JWT_SECRET}
     ttl: 604800000
+    admin-ttl: 86400000
     token-name: token
   storage:
     public-base-url: https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/
