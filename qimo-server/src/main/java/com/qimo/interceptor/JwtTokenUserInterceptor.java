@@ -4,7 +4,7 @@ import com.qimo.common.constant.TraceConstant;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.properties.JwtProperties;
-import com.qimo.support.TokenService;
+import com.qimo.support.UserTokenService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +29,7 @@ public class JwtTokenUserInterceptor implements HandlerInterceptor {
     private JwtProperties jwtProperties;
 
     @Autowired
-    private TokenService tokenService;
+    private UserTokenService userTokenService;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response,
@@ -42,7 +42,7 @@ public class JwtTokenUserInterceptor implements HandlerInterceptor {
         String token = request.getHeader(jwtProperties.getTokenName());
 
         try {
-            Claims claims = tokenService.verifyToken(token);
+            Claims claims = userTokenService.verifyToken(token);
             Long userId = Long.valueOf(claims.get("userId").toString());
 
             // channel 标记登录来源（WEB / MINI）。老 token 没有这个字段时为 null，不报错

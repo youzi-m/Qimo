@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.qimo.mapper.QuizSessionMapper">
+<mapper namespace="com.qimo.mapper.user.QuizSessionMapper">
 
     <!-- 删库前先取出会话 id，用于清理 session_question -->
     <select id="selectIdsByLibrary" resultType="java.lang.Long">

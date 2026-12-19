@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * JWT 生成与解析工具（jjwt 0.12.x）。
- * <p>纯技术设施，不含业务概念；会话白名单由 TokenService 负责。
+ * <p>纯技术设施，不含业务概念；会话白名单由 UserTokenService / AdminTokenService 负责。
  */
 public final class JwtUtil {
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.qimo.mapper.ImportTaskMapper">
+<mapper namespace="com.qimo.mapper.user.ImportTaskMapper">
 
     <!-- 复用条件：同用户 + 同文件指纹 + 同题型，题库仍存在即复用，不设时间窗口 -->
     <select id="selectReusableLibraryId" resultType="java.lang.Long">

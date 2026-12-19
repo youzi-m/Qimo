@@ -1,7 +1,7 @@
 package com.qimo.task;
 
 import com.qimo.common.constant.CodeEnum;
-import com.qimo.mapper.ImportTaskMapper;
+import com.qimo.mapper.user.ImportTaskMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;

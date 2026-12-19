@@ -1,6 +1,6 @@
 package com.qimo.task;
 
-import com.qimo.service.ImportTaskWorker;
+import com.qimo.service.user.ImportTaskWorker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;

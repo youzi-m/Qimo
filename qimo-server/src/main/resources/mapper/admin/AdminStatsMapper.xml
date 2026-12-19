@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.admin.AdminStatsMapper">
+
+    <!-- 新增用户数：按 user.create_time 的自然日分组，时间范围左闭右开 -->
+    <select id="countUsersByDay" resultType="com.qimo.pojo.dto.AdminDailyCountDTO">
+        SELECT DATE(create_time) AS statDate,
+               COUNT(*) AS dailyCount
+        FROM `user`
+        WHERE create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY DATE(create_time)
+        ORDER BY DATE(create_time)
+    </select>
+
+    <!-- 新增 Web 账号数：按 webuser.create_time 独立统计，不等于新增用户数 -->
+    <select id="countWebUsersByDay" resultType="com.qimo.pojo.dto.AdminDailyCountDTO">
+        SELECT DATE(create_time) AS statDate,
+               COUNT(*) AS dailyCount
+        FROM webuser
+        WHERE create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY DATE(create_time)
+        ORDER BY DATE(create_time)
+    </select>
+
+    <!-- 新增小程序账号数：按 wechatuser.create_time 独立统计，不等于新增用户数 -->
+    <select id="countWechatUsersByDay" resultType="com.qimo.pojo.dto.AdminDailyCountDTO">
+        SELECT DATE(create_time) AS statDate,
+               COUNT(*) AS dailyCount
+        FROM wechatuser
+        WHERE create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY DATE(create_time)
+        ORDER BY DATE(create_time)
+    </select>
+
+</mapper>
