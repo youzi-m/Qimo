@@ -1,6 +1,7 @@
 package com.qimo.parser;
 
 import com.qimo.common.exception.BaseException;
+import com.qimo.common.util.FillAnswerUtil;
 import com.qimo.pojo.dto.QuestionCandidateDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,13 +32,13 @@ class FillParserTest {
     }
 
     @Test
-    void parsesBasicBlanksAnswersAndInlineAnswers() throws Exception {
+    void parsesBasicUnderscoreBlanksAndAnswerLines() throws Exception {
         ParseResult result = parse("填空01-合规-基础空位与答案.docx");
         List<QuestionCandidateDTO> questions = result.questions();
 
         assertEquals(6, questions.size());
         assertEquals(0, result.skipCount());
-        assertEquals(Arrays.asList("北京", "7|12", "山东|山西", "红|绿|蓝", "北京|上海", "北京|上海"),
+        assertEquals(Arrays.asList("北京", "7|12", "山东|山西", "红|绿|蓝", "上海", "上海"),
                 questions.stream().map(QuestionCandidateDTO::getRawAnswer).toList());
 
         // 答案行 + 解析行
@@ -45,14 +46,12 @@ class FillParserTest {
         assertEquals("常识题。", questions.get(0).getAnalysis());
 
         // 全角分号、竖线、以及下划线多空答案
-        assertEquals("一周有（ ）天，一年有（ ）个月。", questions.get(1).getStem());
+        assertEquals("一周有 ______ 天，一年有 ______ 个月。", questions.get(1).getStem());
         assertEquals("三原色是 ______、______、______。", questions.get(3).getStem());
 
-        // 括号里的内联答案从题干抹掉，答案顺序和空位顺序一致
-        assertEquals("中国的首都是（ ），最大的城市是（ ）。", questions.get(4).getStem());
-        assertEquals("甲是（ ），乙是 ______。", questions.get(5).getStem());
-        assertFalse(questions.get(4).getStem().contains("北京"));
-        assertFalse(questions.get(4).getStem().contains("上海"));
+        // 括号不再参与空位 / 答案识别：题干原样保留，只认下划线
+        assertEquals("中国的首都是（北京），最大的城市是 ______。", questions.get(4).getStem());
+        assertEquals("甲是（北京），乙是 ______。", questions.get(5).getStem());
 
         for (QuestionCandidateDTO question : questions) {
             assertTrue(question.getOptions().isEmpty());
@@ -60,32 +59,26 @@ class FillParserTest {
     }
 
     @Test
-    void parsesSkewAnswerFillerDotsPartialAnswersScoresAndCase() throws Exception {
+    void parsesPartialAnswersParenthesesAsPlainTextAndCase() throws Exception {
         ParseResult result = parse("填空02-合规-特殊空位与待补.docx");
         List<QuestionCandidateDTO> questions = result.questions();
 
         assertEquals(10, questions.size());
-        assertEquals(Arrays.asList("skew()", "北京", "12|", "|上海", "H2O", "7", "12",
-                        "Not Found", null, null),
+        assertEquals(Arrays.asList("12|", "|上海", "Not Found", null, null, "1/2", "X", "Y",
+                        "Hello, world", "函数 f(x)"),
                 questions.stream().map(QuestionCandidateDTO::getRawAnswer).toList());
 
-        // 括号里嵌套 skew() 且两边有填充点：只留 skew()，题干化为空括号
-        assertEquals("能将元素进行扭曲的方法是 （ ）。", questions.get(0).getStem());
-
-        // （______）算 1 个空位，内联体被换成（ ）
-        assertEquals("中国的首都是（ ）。", questions.get(1).getStem());
-        assertEquals("一年有（ ）个月，（ ）个季节。", questions.get(2).getStem());
-        assertEquals("甲是（ ），乙是（ ）。", questions.get(3).getStem());
-
-        // 分数标注不算空位，原样留在题干里
-        assertEquals("请写出水的化学式：______。（2分）", questions.get(4).getStem());
-        assertEquals("一周有（ ）天。（10分）", questions.get(5).getStem());
-        assertEquals("一年有（ ）个月。（每空2分）", questions.get(6).getStem());
-
-        // 区分大小写：大小写原样保存
-        assertEquals("HTTP 状态码 404 的含义是 ______。", questions.get(7).getStem());
-        assertNull(questions.get(8).getRawAnswer());
-        assertNull(questions.get(9).getRawAnswer());
+        assertEquals("一年有 ______ 个月，______ 个季节。", questions.get(0).getStem());
+        assertEquals("HTTP 状态码 404 的含义是 ______。", questions.get(2).getStem());
+        // 题干里的普通括号不再算空位，也不影响下划线空位
+        assertEquals("题目里的括号（说明）不是空位：______。", questions.get(6).getStem());
+        assertEquals("带括号的文字（A）与下划线 ______ 同时存在。", questions.get(7).getStem());
+        // 逗号 / 括号可以出现在答案行里；大小写原样保留
+        assertEquals("Not Found", questions.get(2).getRawAnswer());
+        assertEquals("Hello, world", questions.get(8).getRawAnswer());
+        assertEquals("函数 f(x)", questions.get(9).getRawAnswer());
+        assertNull(questions.get(3).getRawAnswer());
+        assertNull(questions.get(4).getRawAnswer());
 
         for (QuestionCandidateDTO question : questions) {
             assertTrue(question.getOptions().isEmpty());
@@ -101,19 +94,19 @@ class FillParserTest {
         assertEquals(Arrays.asList("阻塞", "阻塞", "阻塞", "阻塞", "甲|乙",
                         "和", "阻塞", "A|B", "甲|乙"),
                 questions.stream().map(QuestionCandidateDTO::getRawAnswer).toList());
-        assertEquals("在进程状态转换中，不可能直接从（ ）状态转换到执行状态。",
+        assertEquals("在进程状态转换中，不可能直接从______状态转换到执行状态。",
                 questions.get(0).getStem());
-        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(1).getStem());
-        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(2).getStem());
-        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(3).getStem());
+        assertEquals("不可能直接从______状态转换到执行状态。", questions.get(1).getStem());
+        assertEquals("不可能直接从______状态转换到执行状态。", questions.get(2).getStem());
+        assertEquals("不可能直接从______状态转换到执行状态。", questions.get(3).getStem());
         // 黑字连接词受旧版启发式保护：仍是两个空，由答案行补齐
         assertEquals("甲___和___乙。", questions.get(4).getStem());
         // 红字连接词是强信号：一个空、答案“和”
-        assertEquals("连词（ ）表示并列。", questions.get(5).getStem());
+        assertEquals("连词______表示并列。", questions.get(5).getStem());
         // Word 下划线 + 字面下划线同时出现，只算一个空
-        assertEquals("不可能直接从（ ）状态转换到执行状态。", questions.get(6).getStem());
+        assertEquals("不可能直接从______状态转换到执行状态。", questions.get(6).getStem());
         // 旧版顿号拆多空
-        assertEquals("请填写（ ）、（ ）。", questions.get(7).getStem());
+        assertEquals("请填写______、______。", questions.get(7).getStem());
         // 黑字中间含句读标点 → 不配对
         assertEquals("甲___。___乙。", questions.get(8).getStem());
     }
@@ -127,7 +120,7 @@ class FillParserTest {
         assertEquals(Arrays.asList("7", "北京"),
                 result.questions().stream().map(QuestionCandidateDTO::getRawAnswer).toList());
         assertEquals("一周有 ______ 天。", result.questions().get(0).getStem());
-        assertEquals("中国的首都是（ ）。", result.questions().get(1).getStem());
+        assertEquals("中国的首都是 ______。", result.questions().get(1).getStem());
     }
 
     @Test
@@ -137,7 +130,7 @@ class FillParserTest {
         assertEquals(1, result.questions().size());
         assertEquals(1, result.skipCount());
         assertEquals("7", result.questions().get(0).getRawAnswer());
-        assertEquals("一周有（ ）天。", result.questions().get(0).getStem());
+        assertEquals("一周有 ______ 天。", result.questions().get(0).getStem());
     }
 
     @Test
@@ -150,6 +143,12 @@ class FillParserTest {
                 questions.stream().map(QuestionCandidateDTO::getRawAnswer).toList());
         assertEquals("Java 中所有类的父类是 ______。", questions.get(0).getStem());
         assertEquals("HTTP 默认端口是 ______。", questions.get(1).getStem());
+    }
+
+    @Test
+    void countBlanksOnlyCountsUnderscoresNotParentheses() {
+        assertEquals(2, FillAnswerUtil.countBlanks("一周有 ______ 天，一年有 ______ 个月。"));
+        assertEquals(0, FillAnswerUtil.countBlanks("括号（ ）和（甲）都不算空位。"));
     }
 
     static Stream<Arguments> invalidFixtures() {

@@ -46,8 +46,8 @@ final class DocxTextReader {
 
     /**
      * 摊平后的一段正文：段号从 1 起，text 已去首尾空白并统一全角空格。
-     * marked = 任意非默认字体颜色或 Word 字符下划线（填空内联答案用）；
-     * red = 其中的红色字体（选择题选项答案只看红色，不看下划线）。
+     * marked = 红色字体或 Word 字符下划线（填空内联答案用）；
+     * red = 红色字体（选择题选项答案只看红色，不看下划线）。
      */
     record Line(int number, String text, BitSet marked, BitSet red) {
         Line(int number, String text) {
@@ -55,7 +55,7 @@ final class DocxTextReader {
         }
     }
 
-    /** 一段正文的两种标记：任意颜色/下划线并集，红色字体子集。 */
+    /** 一段正文的两种标记：红色字体 + Word 字符下划线并集，以及其中的红色字体。 */
     private record Marks(BitSet marked, BitSet red) {
     }
 
@@ -230,17 +230,13 @@ final class DocxTextReader {
         return new Marks(marked, red);
     }
 
-    /** 红色等非默认字体颜色，或 Word 字符下划线，都作为答案标记。 */
+    /** 红色字体或 Word 字符下划线作为标记；其他颜色不算。 */
     private static boolean isMarkedRun(XWPFRun run) {
-        UnderlinePatterns underline = run.getUnderline();
-        if (underline != null && underline != UnderlinePatterns.NONE) {
+        if (isRedRun(run)) {
             return true;
         }
-        String color = run.getColor();
-        return color != null && !color.isBlank()
-                && !"auto".equalsIgnoreCase(color)
-                && !"000000".equalsIgnoreCase(color)
-                && !"FFFFFF".equalsIgnoreCase(color);
+        UnderlinePatterns underline = run.getUnderline();
+        return underline != null && underline != UnderlinePatterns.NONE;
     }
 
     /** 字体颜色是否为红色系（红色分量最高且不太暗）；Word 下划线不算。 */

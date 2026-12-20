@@ -56,8 +56,8 @@ public class ChooseParser implements DocxQuestionParser {
     private static final Pattern ANSWER = Pattern.compile(LETTERS);
     /** 题干里的括号答案，例如「（B）」「(AC)」「（ B ）」。 */
     private static final Pattern INLINE = Pattern.compile("[（(]\\s*(" + LETTERS + ")\\s*[）)]");
-    /** 填空空位：连续下划线，或空括号，用来判定填空题。 */
-    private static final Pattern BLANK_SLOT = Pattern.compile("_{2,}|[（(][\\s　]*[）)]");
+    /** 填空空位：只认连续下划线，用来判定非选项块是否属于填空题。 */
+    private static final Pattern BLANK_SLOT = Pattern.compile("_{2,}");
     /** G～Z 的选项标记，出现即说明选项超过六个。 */
     private static final Pattern EXTRA_MARK = Pattern.compile("[G-Z]\\s*[.、．)）：:]");
     /** 选项末尾的排版填充符，如「···」「……」，「短作业优先···」要清掉。 */
@@ -542,7 +542,7 @@ public class ChooseParser implements DocxQuestionParser {
 
     /**
      * 按块内内容判题型，不参考章节标题：
-     * 2 个及以上选项 → 选择题（上限由选项标记的校验保证）；没写选项但有下划线或空括号 → 填空题；
+     * 2 个及以上选项 → 选择题（上限由选项标记的校验保证）；没写选项但有下划线 → 填空题；
      * 其余 → 其他题型。
      */
     private BlockType blockType(Draft draft) {

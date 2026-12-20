@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +18,8 @@ import java.util.regex.Pattern;
 
 /**
  * DOCX 填空题解析器。
- * <p>空位由连续下划线或成对括号标出；括号里写的内容就是这一空的内联答案，
+ * <p>只认下划线或红色：空位由连续下划线标出；红色字体或带 Word 字符下划线的文字算内联答案，
+ * 黑色字面下划线夹文字按旧版启发式；括号不参与空位识别，按普通正文保留。
  * 内联答案优先，{@code 答案：} 行只给没有内联答案的空位按顺序补答案。
  * <p>同 {@link ChooseParser} 一样按题号切题、按章节标题区分题型区域；
  * 不属于本次题型的题块整块跳过并计入 skipCount，不追究块内的格式问题。
@@ -46,27 +46,21 @@ public class FillParser implements DocxQuestionParser {
     /** 答案行或解析行：「答案：」「【答案】」「解析：」「【解析】」。 */
     private static final Pattern FIELD = Pattern.compile(
             "^(【答案】|【解析】|答案(?=\\s*[：:])|解析(?=\\s*[：:]))\\s*[：:]?\\s*(.*)$", Pattern.DOTALL);
-    /** 答案字母串，供判断题干里的括号答案用（识别选项标记时跳过括号里的内容）。 */
+    /** 答案字母串：找选项标记时跳过括号里的字母，括号不再参与填空识别。 */
     private static final String LETTERS = "[A-F](?:\\s*[,，、]?\\s*[A-F])*";
-    /** 题干里的括号字母答案，例如「（B）」「(AC)」；只在找同段选项分界时跳过。 */
+    /** 题干里的括号字母串，例如「（B）」「(AC)」；只在找同段选项分界时跳过。 */
     private static final Pattern INLINE = Pattern.compile("[（(]\\s*(" + LETTERS + ")\\s*[）)]");
-    /** 分数标注，如 2分 / 10分 / 2.5分 / 每空2分 / 共10分。 */
-    private static final Pattern SCORE = Pattern.compile(
-            "^\\s*(?:(?:每空|共|本题|本小题)\\s*)?\\d+(?:\\.\\d+)?\\s*分\\s*$");
-    /** 括号内容只有下划线时也算空位（如「（______）」）。 */
-    private static final Pattern UNDERSCORES_ONLY = Pattern.compile("_{2,}");
     /** 答案行分隔符：半角 ; 或 |，全角 ；也认。 */
     private static final Pattern ANSWER_SPLIT = Pattern.compile("[;|；]");
-    /** 括号内容首尾的排版填充点，例如「··· skew() ···」。 */
-    private static final Pattern FILLER_LEADING = Pattern.compile("^(?:[·•‧・…∙⋅]\\s*){2,}");
-    private static final Pattern FILLER_TRAILING = Pattern.compile("(?:\\s*[·•‧・…∙⋅]){2,}$");
     /** 规范答案上限，与 question.answer 等列的 varchar(256) 对齐。 */
     private static final int MAX_ANSWER_LENGTH = 256;
-    /** 字体颜色 / Word 字符下划线标记出来的答案片段（由 annotate 加在题干文本里）。 */
+    /** 红色字体 / Word 字符下划线标记出来的答案片段（由 annotate 加在题干文本里）。 */
     private static final char MARK_OPEN = '\uE000';
     private static final char MARK_CLOSE = '\uE001';
     /** 预处理后，标记片段在题干里替换成这个占位符，再统一扫描空位。 */
     private static final char MARK_TOKEN = '\uE002';
+    /** 内联答案和旧版启发式配出来的空位，统一用 6 个下划线占位。 */
+    private static final String BLANK_PLACEHOLDER = "______";
     /** 旧版下划线配对启发式：中间文字里出现这些句读标点就不配对（顿号不算）。 */
     private static final String PUNCT = "。，；：？！";
     /** 旧版下划线配对启发式：单个字的连接词不当作内联答案。 */
@@ -107,7 +101,7 @@ public class FillParser implements DocxQuestionParser {
     /** 按显式题号切题，返回填空题候选；输入流由调用方关闭。 */
     @Override
     public ParseResult parse(InputStream in) {
-        // 1. 读正文：只认字面下划线 / 括号，不使用 Word 的下划线格式位图
+        // 1. 读正文：空位 / 答案识别只看字面下划线和红色 / Word 字符下划线标记，括号按普通正文
         List<Line> lines = DocxTextReader.read(in).lines();
         List<QuestionCandidateDTO> result = new ArrayList<>();
         ParseErrors errors = new ParseErrors();
@@ -253,7 +247,7 @@ public class FillParser implements DocxQuestionParser {
                                 + "请确认上传的题型与文档内容一致");
             }
             throw new BaseException(CodeEnum.PARSE_FAILED,
-                    "识别到 " + numberLines + " 道题，但没有一道能找到空位（下划线或括号）");
+                    "识别到 " + numberLines + " 道题，但没有一道能找到空位（下划线）");
         }
         return new ParseResult(result, skipCount);
     }
@@ -388,24 +382,10 @@ public class FillParser implements DocxQuestionParser {
         if (line.marked() == null || line.marked().isEmpty()) {
             return text;
         }
-        BitSet inParen = new BitSet(text.length());
-        int i = 0;
-        while (i < text.length()) {
-            char c = text.charAt(i);
-            if (c == '（' || c == '(') {
-                int close = findClosing(text, i);
-                if (close > i) {
-                    inParen.set(i, close + 1);
-                    i = close + 1;
-                    continue;
-                }
-            }
-            i++;
-        }
         StringBuilder out = new StringBuilder(text.length() + 8);
         boolean open = false;
         for (int j = 0; j < text.length(); j++) {
-            boolean marked = line.marked().get(j) && !inParen.get(j);
+            boolean marked = line.marked().get(j);
             if (marked && !open) {
                 out.append(MARK_OPEN);
             } else if (!marked && open) {
@@ -505,13 +485,6 @@ public class FillParser implements DocxQuestionParser {
         int i = 0;
         while (i < text.length()) {
             char c = text.charAt(i);
-            if (c == '（' || c == '(') {
-                int close = findClosing(text, i);
-                if (close > i) {
-                    i = close + 1;
-                    continue;
-                }
-            }
             if (c == '_') {
                 int j = i;
                 while (j < text.length() && text.charAt(j) == '_') {
@@ -580,7 +553,7 @@ public class FillParser implements DocxQuestionParser {
      * <ul>
      *   <li>连续 2 个及以上下划线 = 普通空位；黑色字面下划线夹文字时按旧版启发式配对。</li>
      *   <li>红色 / Word 字符下划线标记的片段 = 带内联答案的空位；紧贴它的字面空位下划线一起吸收。</li>
-     *   <li>括号按嵌套层数配对，括号内容按原规则判空 / 分数 / 内联答案。</li>
+     *   <li>括号不参与空位 / 答案识别，按普通正文原样保留。</li>
      * </ul>
      */
     private static BlankScan scanBlanks(String stem) {
@@ -598,7 +571,7 @@ public class FillParser implements DocxQuestionParser {
                     inline.add(split.answers().get(tokenIndex));
                 }
                 tokenIndex++;
-                normalized.append("（ ）");
+                normalized.append(BLANK_PLACEHOLDER);
                 i++;
                 continue;
             }
@@ -619,7 +592,7 @@ public class FillParser implements DocxQuestionParser {
                             normalized.append('、');
                         }
                         inline.add(pair.answers().get(k));
-                        normalized.append("（ ）");
+                        normalized.append(BLANK_PLACEHOLDER);
                     }
                     i = pair.end();
                     continue;
@@ -629,60 +602,10 @@ public class FillParser implements DocxQuestionParser {
                 i = j;
                 continue;
             }
-            if (c == '（' || c == '(') {
-                int close = findClosing(text, i);
-                if (close < 0) {
-                    normalized.append(c);
-                    i++;
-                    continue;
-                }
-                String content = stripFiller(text.substring(i + 1, close));
-                if (content.isEmpty() || UNDERSCORES_ONLY.matcher(content).matches()) {
-                    inline.add(null);
-                    normalized.append(c).append(' ').append(text.charAt(close));
-                } else if (SCORE.matcher(content).matches()) {
-                    normalized.append(text, i, close + 1);
-                } else {
-                    inline.add(content);
-                    normalized.append(c).append(' ').append(text.charAt(close));
-                }
-                i = close + 1;
-                continue;
-            }
             normalized.append(c);
             i++;
         }
         return new BlankScan(normalized.toString().strip(), inline);
-    }
-
-    /** 嵌套括号配对：左括号加一层，右括号减一层，减到 0 就是配对的右括号。 */
-    private static int findClosing(String s, int open) {
-        int depth = 1;
-        for (int i = open + 1; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '（' || c == '(') {
-                depth++;
-            } else if (c == '）' || c == ')') {
-                depth--;
-                if (depth == 0) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    /** 去括号内容首尾的填充点：`··· skew() ···` → `skew()`；中间不动。 */
-    private static String stripFiller(String text) {
-        String s = text.strip();
-        while (true) {
-            String before = s;
-            s = FILLER_LEADING.matcher(s).replaceFirst("").strip();
-            s = FILLER_TRAILING.matcher(s).replaceFirst("").strip();
-            if (s.equals(before)) {
-                return s;
-            }
-        }
     }
 
     /**
@@ -702,7 +625,7 @@ public class FillParser implements DocxQuestionParser {
             if (region == Region.TARGET && !draft.numberRestarted) {
                 draft.errors.add(draft.firstLine, draft.hasOptionMarker
                         ? "填空题区域内出现了选项标记，这道题不是填空题"
-                        : "这道题在填空题区域内，但没有找到空位（下划线或空括号）");
+                        : "这道题在填空题区域内，但没有找到空位（下划线）");
                 errors.merge(draft.errors);
                 return false;
             }
@@ -730,7 +653,7 @@ public class FillParser implements DocxQuestionParser {
         // 2. 答案行只补 need 里的空：段少 -> 待补，段多 -> 报错
         if (draft.rawAnswer != null && !draft.rawAnswer.isBlank()) {
             if (need.isEmpty()) {
-                draft.errors.add(draft.answerLine, "答案行多余：所有空已经在括号里给出了答案");
+                draft.errors.add(draft.answerLine, "答案行多余：所有空已经有内联答案");
             } else {
                 String[] parts = ANSWER_SPLIT.split(draft.rawAnswer, -1);
                 if (parts.length > need.size()) {
@@ -750,7 +673,7 @@ public class FillParser implements DocxQuestionParser {
         // 3. 内联答案不能含 |；拼规范答案
         for (String value : slots) {
             if (value != null && value.contains("|")) {
-                draft.errors.add(draft.firstLine, "括号里的答案不能含半角竖线 |");
+                draft.errors.add(draft.firstLine, "内联答案不能含半角竖线 |");
             }
         }
         String standardAnswer = null;

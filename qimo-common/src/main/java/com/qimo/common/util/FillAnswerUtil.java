@@ -9,8 +9,8 @@ public final class FillAnswerUtil {
     /** 与 FillParser 的规则、答案列的 varchar(256) 对齐 */
     public static final int MAX_ANSWER_LENGTH = 256;
 
-    /** 规范化题干里的空位：连续下划线，或空括号（内联答案已被 FillParser 抹成空括号） */
-    private static final Pattern BLANK = Pattern.compile("_{2,}|[（(][\\s　]*[）)]");
+    /** 规范化题干里的空位：只认连续下划线；括号不再作为空位（内联答案已被 FillParser 抹成空位占位） */
+    private static final Pattern BLANK = Pattern.compile("_{2,}");
 
     private FillAnswerUtil() {
     }
