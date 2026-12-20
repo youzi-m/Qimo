@@ -3,6 +3,7 @@ package com.qimo.controller.user;
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.LoginDTO;
 import com.qimo.pojo.dto.RegisterDTO;
+import com.qimo.pojo.dto.SendEmailCodeDTO;
 import com.qimo.pojo.dto.WechatLoginDTO;
 import com.qimo.pojo.vo.LoginVO;
 import com.qimo.service.user.AuthService;
@@ -47,6 +48,15 @@ public class AuthController {
     @PostMapping("/register")
     public Result register(@RequestBody @Valid RegisterDTO registerDTO) {
         authService.register(registerDTO);
+        return Result.success();
+    }
+
+    /**
+     * 发送注册邮箱验证码（6 位数字，5 分钟有效，60 秒内不可重发）。
+     */
+    @PostMapping("/email/code")
+    public Result<Void> sendRegisterEmailCode(@RequestBody @Valid SendEmailCodeDTO dto) {
+        authService.sendRegisterEmailCode(dto.getEmail());
         return Result.success();
     }
 

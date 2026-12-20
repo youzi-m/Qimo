@@ -4,7 +4,7 @@ import com.qimo.common.constant.TraceConstant;
 import com.qimo.common.context.UserContext;
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.properties.JwtProperties;
-import com.qimo.support.UserTokenService;
+import com.qimo.infra.auth.UserTokenService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;

@@ -1,4 +1,4 @@
-package com.qimo.support;
+package com.qimo.infra.iprate;
 
 import com.qimo.common.constant.CodeEnum;
 import com.qimo.common.exception.BaseException;

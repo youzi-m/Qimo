@@ -17,9 +17,10 @@ import com.qimo.pojo.entity.WechatUser;
 import com.qimo.pojo.vo.LoginVO;
 import com.qimo.pojo.vo.UserVO;
 import com.qimo.service.user.AuthService;
-import com.qimo.support.AvatarUrlBuilder;
-import com.qimo.support.UserTokenService;
-import com.qimo.support.WechatClient;
+import com.qimo.infra.auth.UserTokenService;
+import com.qimo.infra.wechat.WechatClient;
+import com.qimo.infra.mail.EmailCodeService;
+import com.qimo.util.AvatarUrlBuilder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -52,6 +53,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Autowired
     private UserTokenService userTokenService;
+
+    @Autowired
+    private EmailCodeService emailCodeService;
 
     /**
      * 账号密码登录。
@@ -91,8 +95,21 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
+     * 发送注册邮箱验证码。
+     * 已注册的邮箱直接返回 A0111；同 IP 的发送频率由 IpRateLimitInterceptor 限制。
+     */
+    @Override
+    public void sendRegisterEmailCode(String email) {
+        String normalizedEmail = EmailCodeService.normalizeEmail(email);
+        if (authMapper.selectWebUserByEmail(normalizedEmail) != null) {
+            throw new BaseException(CodeEnum.EMAIL_EXISTS);
+        }
+        emailCodeService.sendRegisterCode(normalizedEmail);
+    }
+
+    /**
      * 账号注册。
-     * 格式与重名校验通过后，在同一事务里插入 webuser 和 user 两张表。
+     * 格式与重名校验、邮箱验证码校验通过后，在同一事务里插入 webuser 和 user 两张表。
      * 并发同名请求由数据库唯一索引兜底，冲突异常由全局异常处理器转成提示。
      */
     @Override
@@ -112,23 +129,33 @@ public class AuthServiceImpl implements AuthService {
             throw new BaseException(CodeEnum.PASSWORD_INVALID);
         }
 
-        // 3. 查重
+        // 3. 邮箱规范化并校验格式
+        String email = EmailCodeService.normalizeEmail(registerDTO.getEmail());
+
+        // 4. 查重：用户名与邮箱都要在消费验证码之前检查，避免重复时白白消耗验证码
         if (authMapper.selectWebUserByUsername(username) != null) {
             throw new BaseException(CodeEnum.USERNAME_EXISTS);
         }
+        if (authMapper.selectWebUserByEmail(email) != null) {
+            throw new BaseException(CodeEnum.EMAIL_EXISTS);
+        }
 
-        // 4. 插入 webuser
+        // 5. 校验并消费邮箱验证码（一次性；5 分钟过期；不设输错次数上限）
+        emailCodeService.verifyRegisterCode(email, registerDTO.getCode());
+
+        // 6. 插入 webuser
         LocalDateTime now = LocalDateTime.now();
         WebUser webUser = WebUser.builder()
                 .username(username)
                 .passwordHash(passwordEncoder.encode(password)) // 密码使用BCrypt 哈希
+                .email(email)
                 .avatar(AvatarConstant.DEFAULT_PRESET)
                 .createTime(now)
                 .updateTime(now)
                 .build();
         authMapper.insertWebUser(webUser);
 
-        // 5. 插入根表，web_id 指向上一步的 id
+        // 7. 插入根表，web_id 指向上一步的 id
         User user = User.builder()
                 .webId(webUser.getId())
                 .createTime(now)

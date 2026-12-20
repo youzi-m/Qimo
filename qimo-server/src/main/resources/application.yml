@@ -37,6 +37,21 @@ spring:
       password: ${REDIS_PASSWORD:}
       database: ${REDIS_DB:5}
       timeout: 2000ms
+  mail:
+    host: ${MAIL_HOST:smtpdm.aliyun.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:youzi@mail.youziqimo.cn}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
@@ -81,6 +96,16 @@ qimo:
     admin-login:
       limit: 5
       window-seconds: 60
+    email-code:
+      limit: 20
+      window-seconds: 600
+  email-code:
+    ttl-seconds: 300
+    resend-interval-seconds: 60
+    daily-limit-per-email: 10
+  mail:
+    from: ${MAIL_FROM:youzi@mail.youziqimo.cn}
+    from-name: ${MAIL_FROM_NAME:柚一题}
   storage:
     public-base-url: https://qimoyouzi.oss-cn-hangzhou.aliyuncs.com/
     preset-avatar-prefix: static/avatar/

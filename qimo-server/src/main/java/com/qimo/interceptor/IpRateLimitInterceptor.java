@@ -1,7 +1,7 @@
 package com.qimo.interceptor;
 
 import com.qimo.common.properties.RateLimitProperties;
-import com.qimo.support.IpRateLimiter;
+import com.qimo.infra.iprate.IpRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,8 +10,8 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * 登录、注册、管理员登录的 IP 维度限流。
- * <p>只匹配这三条路径；微信登录 /auth/wechat 暂不限流。
+ * 登录、注册、管理员登录、发送注册邮箱验证码的 IP 维度限流。
+ * <p>只匹配登录、注册、发送注册邮箱验证码、管理员登录四条路径；微信登录 /auth/wechat 暂不限流。
  * 按可信客户端 IP（经 Spring 的 forward-headers 处理后的 remoteAddr）计数，
  * 超限抛 BaseException(LIMIT_EXCEEDED)，由全局异常处理返回 A0401。
  */
@@ -21,6 +21,7 @@ public class IpRateLimitInterceptor implements HandlerInterceptor {
     private static final String LOGIN_SCENE = "login";
     private static final String REGISTER_SCENE = "register";
     private static final String ADMIN_LOGIN_SCENE = "admin-login";
+    private static final String EMAIL_CODE_SCENE = "email-code";
 
     @Autowired
     private IpRateLimiter ipRateLimiter;
@@ -42,6 +43,8 @@ public class IpRateLimitInterceptor implements HandlerInterceptor {
                     rateLimitProperties.getLogin());
             case "/auth/register" -> ipRateLimiter.check(REGISTER_SCENE, ip,
                     rateLimitProperties.getRegister());
+            case "/auth/email/code" -> ipRateLimiter.check(EMAIL_CODE_SCENE, ip,
+                    rateLimitProperties.getEmailCode());
             case "/admin/login" -> ipRateLimiter.check(ADMIN_LOGIN_SCENE, ip,
                     rateLimitProperties.getAdminLogin());
             default -> {

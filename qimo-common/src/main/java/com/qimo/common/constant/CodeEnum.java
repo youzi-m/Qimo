@@ -30,7 +30,11 @@ public enum CodeEnum {
     PASSWORD_NOT_SET("A0108", "该账号未设置密码"),
     PASSWORD_SAME("A0109", "新密码不能与原密码相同"),
     OLD_PASSWORD_WRONG("A0110", "原密码错误"),
+    /** 注册 / 发送注册验证码时邮箱已被其他账号使用 */
+    EMAIL_EXISTS("A0111", "该邮箱已被注册"),
     AVATAR_INVALID("A0112", "头像编号不存在"),
+    /** 邮件服务发送注册验证码失败 */
+    EMAIL_SEND_FAILED("A0113", "验证码发送失败，请稍后重试"),
     /** 管理员账号不存在与密码错误共用，避免被试探出哪些管理员账号存在 */
     ADMIN_LOGIN_FAILED("A0121", "管理员账号或密码错误"),
 

@@ -1,4 +1,4 @@
-package com.qimo.support;
+package com.qimo.infra.auth;
 
 import com.qimo.common.properties.JwtProperties;
 import com.qimo.common.util.JwtUtil;

@@ -49,10 +49,14 @@ public class GlobalExceptionHandler {
                 Map.of("field", fieldError.getField()));
     }
 
-    /** 唯一索引冲突：并发注册同名账号时数据库兜底抛出，转成可读提示 */
+    /** 唯一索引冲突：并发注册时用户名 / 邮箱冲突由数据库兜底抛出，按索引名转成对应提示 */
     @ExceptionHandler(DuplicateKeyException.class)
     public Result<Object> handleDuplicateKey(DuplicateKeyException ex) {
         log.warn("唯一键冲突: {}", ex.getMessage());
+        String detail = ex.getMostSpecificCause().getMessage();
+        if (detail != null && detail.contains("uk_email")) {
+            return Result.error(CodeEnum.EMAIL_EXISTS.getCode(), CodeEnum.EMAIL_EXISTS.getMessage());
+        }
         return Result.error(CodeEnum.USERNAME_EXISTS.getCode(),
                 CodeEnum.USERNAME_EXISTS.getMessage());
     }

@@ -26,6 +26,13 @@ public interface AuthService {
     void register(RegisterDTO registerDTO);
 
     /**
+     * 发送注册邮箱验证码（6 位，5 分钟有效）。
+     *
+     * @param email 注册邮箱
+     */
+    void sendRegisterEmailCode(String email);
+
+    /**
      * 小程序微信登录：code 换 openid，首次登录自动建号。
      *
      * @param wechatLoginDTO 微信登录入参

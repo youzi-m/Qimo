@@ -12,7 +12,7 @@ import com.qimo.pojo.vo.TaskStatusVO;
 import com.qimo.pojo.vo.UploadVO;
 import com.qimo.service.user.UploadService;
 import com.qimo.task.ImportTaskDispatcher;
-import com.qimo.support.OssStorage;
+import com.qimo.infra.oss.OssStorage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;

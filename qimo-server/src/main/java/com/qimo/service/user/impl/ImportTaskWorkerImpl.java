@@ -17,7 +17,7 @@ import com.qimo.pojo.entity.ImportTask;
 import com.qimo.pojo.entity.Library;
 import com.qimo.pojo.entity.Question;
 import com.qimo.service.user.ImportTaskWorker;
-import com.qimo.support.OssStorage;
+import com.qimo.infra.oss.OssStorage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

@@ -9,7 +9,7 @@ import com.qimo.pojo.entity.AdminUser;
 import com.qimo.pojo.vo.AdminLoginVO;
 import com.qimo.pojo.vo.AdminVO;
 import com.qimo.service.admin.AdminAuthService;
-import com.qimo.support.AdminTokenService;
+import com.qimo.infra.auth.AdminTokenService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;

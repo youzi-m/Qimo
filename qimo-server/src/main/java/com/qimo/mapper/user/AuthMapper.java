@@ -21,6 +21,12 @@ public interface AuthMapper {
     WebUser selectWebUserByUsername(String username);
 
     /**
+     * 按邮箱查 Web 账号行（邮箱入库前已规范化为小写）。
+     */
+    @Select("select * from webuser where email = #{email}")
+    WebUser selectWebUserByEmail(String email);
+
+    /**
      * 按 web_id 查用户根表行。
      */
     @Select("select * from user where web_id = #{webId}")
@@ -41,8 +47,8 @@ public interface AuthMapper {
     /**
      * 新增 Web 账号，插入后把自增主键回填到 id 字段。
      */
-    @Insert("insert into webuser (username, password_hash, avatar, create_time, update_time) " +
-            "values (#{username}, #{passwordHash}, #{avatar}, #{createTime}, #{updateTime})")
+    @Insert("insert into webuser (username, password_hash, email, avatar, create_time, update_time) " +
+            "values (#{username}, #{passwordHash}, #{email}, #{avatar}, #{createTime}, #{updateTime})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void insertWebUser(WebUser webUser);
 

@@ -27,14 +27,14 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // 登录 / 注册 / 管理员登录的 IP 限流，必须在进入 Controller 之前执行
+        // 登录 / 注册 / 发送注册验证码 / 管理员登录的 IP 限流，必须在进入 Controller 之前执行
         registry.addInterceptor(ipRateLimitInterceptor)
-                .addPathPatterns("/auth/login", "/auth/register", "/admin/login");
+                .addPathPatterns("/auth/login", "/auth/register", "/auth/email/code", "/admin/login");
 
         registry.addInterceptor(jwtTokenUserInterceptor)
                 .addPathPatterns("/**")
                 // 登录、注册、微信登录不需要 token；退出登录需要当前有效 token
-                .excludePathPatterns("/auth/login", "/auth/register", "/auth/wechat")
+                .excludePathPatterns("/auth/login", "/auth/register", "/auth/email/code", "/auth/wechat")
                 // 管理端有独立的管理员拦截器，不能经过用户端鉴权
                 .excludePathPatterns("/admin/**")
                 // 错误转发路径，不排除的话 404 会变成 401

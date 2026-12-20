@@ -1,4 +1,4 @@
-package com.qimo.support;
+package com.qimo.infra.oss;
 
 import com.aliyun.oss.ClientException;
 import com.aliyun.oss.OSS;

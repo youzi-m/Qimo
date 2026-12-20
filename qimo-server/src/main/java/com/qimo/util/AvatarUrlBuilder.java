@@ -1,4 +1,4 @@
-package com.qimo.support;
+package com.qimo.util;
 
 import com.qimo.common.properties.StorageProperties;
 import org.springframework.beans.factory.annotation.Autowired;
