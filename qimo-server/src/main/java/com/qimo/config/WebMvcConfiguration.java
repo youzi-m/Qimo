@@ -27,9 +27,10 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // 登录 / 注册 / 发送注册验证码 / 管理员登录的 IP 限流，必须在进入 Controller 之前执行
+        // 登录 / 注册 / 发送注册验证码 / 管理员登录 / 生成绑定码的 IP 限流，必须在进入 Controller 之前执行
         registry.addInterceptor(ipRateLimitInterceptor)
-                .addPathPatterns("/auth/login", "/auth/register", "/auth/email/code", "/admin/login");
+                .addPathPatterns("/auth/login", "/auth/register", "/auth/email/code", "/admin/login",
+                        "/users/bind-code");
 
         registry.addInterceptor(jwtTokenUserInterceptor)
                 .addPathPatterns("/**")

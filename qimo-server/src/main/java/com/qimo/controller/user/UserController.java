@@ -5,6 +5,8 @@ import com.qimo.pojo.dto.ChangePasswordDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
 import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
+import com.qimo.pojo.vo.BindCodeVO;
+import com.qimo.service.user.AccountBindService;
 import com.qimo.service.user.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,9 @@ public class UserController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private AccountBindService accountBindService;
 
     /**
      * 修改密码。
@@ -68,5 +73,13 @@ public class UserController {
     @PostMapping("/avatar/upload")
     public Result<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
         return Result.success(userService.uploadAvatar(file));
+    }
+
+    /**
+     * 生成绑定码（Web，账号互通）。
+     */
+    @PostMapping("/bind-code")
+    public Result<BindCodeVO> createBindCode() {
+        return Result.success(accountBindService.createBindCode());
     }
 }

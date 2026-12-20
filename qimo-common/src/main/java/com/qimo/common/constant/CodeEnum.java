@@ -35,6 +35,14 @@ public enum CodeEnum {
     AVATAR_INVALID("A0112", "头像编号不存在"),
     /** 邮件服务发送注册验证码失败 */
     EMAIL_SEND_FAILED("A0113", "验证码发送失败，请稍后重试"),
+    /** 生成绑定码时当前 Web 账号已绑定微信 */
+    BIND_ALREADY_BOUND("A0114", "你已绑定微信"),
+    /** 提交绑定码时绑定码不存在、已过期或已使用 */
+    BIND_CODE_INVALID("A0115", "绑定码无效或已过期"),
+    /** 提交绑定码时当前小程序账号已绑定过 Web 账号 */
+    WECHAT_ALREADY_BOUND("A0116", "该微信已绑定其他账号"),
+    /** 提交绑定码时目标 Web 账号已绑定其他微信 */
+    BIND_TARGET_ALREADY_BOUND("A0117", "目标账号已绑定其他微信"),
     /** 管理员账号不存在与密码错误共用，避免被试探出哪些管理员账号存在 */
     ADMIN_LOGIN_FAILED("A0121", "管理员账号或密码错误"),
 

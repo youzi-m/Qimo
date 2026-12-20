@@ -99,6 +99,9 @@ qimo:
     email-code:
       limit: 20
       window-seconds: 600
+    bind-code:
+      limit: 10
+      window-seconds: 60
   email-code:
     ttl-seconds: 300
     resend-interval-seconds: 60
