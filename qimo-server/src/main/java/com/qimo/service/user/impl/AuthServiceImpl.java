@@ -87,6 +87,7 @@ public class AuthServiceImpl implements AuthService {
         UserVO userVO = UserVO.builder()
                 .id(user.getId())
                 .username(webUser.getUsername())
+                .email(webUser.getEmail())
                 .nickname(null)
                 .avatar(avatarUrlBuilder.toUrl(webUser.getAvatar()))
                 .bound(user.getWxId() != null)

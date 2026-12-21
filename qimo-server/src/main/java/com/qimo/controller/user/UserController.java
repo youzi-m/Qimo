@@ -2,7 +2,9 @@ package com.qimo.controller.user;
 
 import com.qimo.common.result.Result;
 import com.qimo.pojo.dto.ChangePasswordDTO;
+import com.qimo.pojo.dto.SendEmailCodeDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
+import com.qimo.pojo.dto.UpdateEmailDTO;
 import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
 import com.qimo.pojo.dto.BindDTO;
@@ -77,6 +79,23 @@ public class UserController {
     @PostMapping("/avatar/upload")
     public Result<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
         return Result.success(userService.uploadAvatar(file));
+    }
+
+    /**
+     * 发送修改邮箱验证码（Web，发到新邮箱）。
+     */
+    @PostMapping("/email/code")
+    public Result<Void> sendChangeEmailCode(@RequestBody @Valid SendEmailCodeDTO dto) {
+        userService.sendChangeEmailCode(dto.getEmail());
+        return Result.success();
+    }
+
+    /**
+     * 修改邮箱（Web）。
+     */
+    @PutMapping("/email")
+    public Result<String> updateEmail(@RequestBody @Valid UpdateEmailDTO dto) {
+        return Result.success(userService.updateEmail(dto));
     }
 
     /**

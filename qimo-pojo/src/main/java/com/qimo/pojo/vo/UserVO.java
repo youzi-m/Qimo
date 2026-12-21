@@ -24,6 +24,9 @@ public class UserVO implements Serializable {
     /** 账号 */
     private String username;
 
+    /** 邮箱（仅 Web 端返回；小程序端不用邮箱，为 null） */
+    private String email;
+
     /** 昵称 */
     private String nickname;
 

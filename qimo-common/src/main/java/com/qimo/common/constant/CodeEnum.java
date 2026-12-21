@@ -43,6 +43,8 @@ public enum CodeEnum {
     WECHAT_ALREADY_BOUND("A0116", "该微信已绑定其他账号"),
     /** 提交绑定码时目标 Web 账号已绑定其他微信 */
     BIND_TARGET_ALREADY_BOUND("A0117", "目标账号已绑定其他微信"),
+    /** 修改邮箱时新邮箱与当前邮箱相同 */
+    EMAIL_SAME("A0118", "新邮箱不能与当前邮箱相同"),
     /** 管理员账号不存在与密码错误共用，避免被试探出哪些管理员账号存在 */
     ADMIN_LOGIN_FAILED("A0121", "管理员账号或密码错误"),
 

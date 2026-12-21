@@ -10,8 +10,9 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * 登录、注册、管理员登录、发送注册邮箱验证码、生成绑定码、提交绑定码的 IP 维度限流。
- * <p>只匹配登录、注册、发送注册邮箱验证码、管理员登录、生成绑定码、提交绑定码六条路径；微信登录 /auth/wechat 暂不限流。
+ * 登录、注册、管理员登录、邮箱验证码（注册 / 修改邮箱）、生成绑定码、提交绑定码的 IP 维度限流。
+ * <p>只匹配登录、注册、发注册邮箱验证码、管理员登录、生成绑定码、提交绑定码、发送修改邮箱验证码、提交修改邮箱八条路径；
+ * 微信登录 /auth/wechat 暂不限流。
  * 按可信客户端 IP（经 Spring 的 forward-headers 处理后的 remoteAddr）计数，
  * 超限抛 BaseException(LIMIT_EXCEEDED)，由全局异常处理返回 A0401。
  */
@@ -53,6 +54,8 @@ public class IpRateLimitInterceptor implements HandlerInterceptor {
                     rateLimitProperties.getBindCode());
             case "/users/bind" -> ipRateLimiter.check(BIND_SCENE, ip,
                     rateLimitProperties.getBind());
+            case "/users/email/code", "/users/email" -> ipRateLimiter.check(EMAIL_CODE_SCENE, ip,
+                    rateLimitProperties.getEmailCode());
             default -> {
                 return true;
             }

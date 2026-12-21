@@ -19,18 +19,24 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * 注册邮箱验证码：生成、Redis 存储、一次性校验、重发冷却与单邮箱每日上限。
+ * 邮箱验证码：生成、Redis 存储、一次性校验、重发冷却与单邮箱每日上限。
  * <p>验证码 6 位数字、5 分钟过期；校验成功后立即删除（一次性）。
- * 按已确认口径不设输错次数上限，只靠过期作废；防暴力尝试由注册接口的 IP 限流承担。
+ * 按已确认口径不设输错次数上限，只靠过期作废；防暴力尝试由发码 / 提交接口的 IP 限流承担。
+ * <p>按场景分 key：注册 {@code register}、修改邮箱 {@code change}，两个场景的验证码互不通用。
  */
 @Slf4j
 @Component
 public class EmailCodeService {
 
-    private static final String CODE_KEY_PREFIX = "auth:email:code:register:";
-    private static final String COOLDOWN_KEY_PREFIX = "auth:email:cooldown:register:";
-    private static final String DAILY_KEY_PREFIX = "auth:email:daily:register:";
+    private static final String CODE_KEY_PREFIX = "auth:email:code:";
+    private static final String COOLDOWN_KEY_PREFIX = "auth:email:cooldown:";
+    private static final String DAILY_KEY_PREFIX = "auth:email:daily:";
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+
+    /** 注册邮箱验证码场景 */
+    public static final String SCENE_REGISTER = "register";
+    /** 修改邮箱验证码场景 */
+    public static final String SCENE_CHANGE = "change";
 
     /** 常规 ASCII 邮箱格式；长度另限 128（webuser.email 列宽） */
     private static final Pattern EMAIL_PATTERN =
@@ -78,9 +84,20 @@ public class EmailCodeService {
      * 发送注册验证码：先占用重发冷却，再检查单邮箱每日次数，最后生成、存储并发送。
      */
     public void sendRegisterCode(String email) {
+        sendCode(SCENE_REGISTER, email);
+    }
+
+    /**
+     * 发送修改邮箱验证码（发到新邮箱）。冷却、每日上限与注册场景各自独立。
+     */
+    public void sendChangeCode(String email) {
+        sendCode(SCENE_CHANGE, email);
+    }
+
+    private void sendCode(String scene, String email) {
         //拼接key
-        String codeKey = CODE_KEY_PREFIX + email;
-        String cooldownKey =COOLDOWN_KEY_PREFIX + email;
+        String codeKey = CODE_KEY_PREFIX + scene + ":" + email;
+        String cooldownKey = COOLDOWN_KEY_PREFIX + scene + ":" + email;
 
         // 1. 同一邮箱 60 秒内只能发一次（SET NX EX，原子）
         Boolean locked = redisTemplate.opsForValue().setIfAbsent(cooldownKey, "1",
@@ -90,7 +107,7 @@ public class EmailCodeService {
         }
 
         // 2. 单邮箱每日上限（key 带日期，24 小时后自动过期）
-        String dailyKey = DAILY_KEY_PREFIX + email + ":" + LocalDate.now(ZONE);
+        String dailyKey = DAILY_KEY_PREFIX + scene + ":" + email + ":" + LocalDate.now(ZONE);
         Long dailyCount = redisTemplate.execute(INCR_WITH_EXPIRE, List.of(dailyKey),
                 String.valueOf(Duration.ofDays(1).toSeconds()));
         if (dailyCount == null) {
@@ -105,9 +122,9 @@ public class EmailCodeService {
         redisTemplate.opsForValue().set(codeKey, code,
                 Duration.ofSeconds(properties.getTtlSeconds()));
         try {
-            emailSender.sendRegisterCode(email, code, properties.getTtlSeconds());
+            emailSender.sendCode(scene, email, code, properties.getTtlSeconds());
         } catch (RuntimeException ex) {
-            log.warn("注册验证码邮件发送失败，清理验证码与冷却: {}", ex.getMessage());
+            log.warn("验证码邮件发送失败，清理验证码与冷却: {}", ex.getMessage());
             redisTemplate.delete(codeKey);
             redisTemplate.delete(cooldownKey);
             throw new BaseException(CodeEnum.EMAIL_SEND_FAILED);
@@ -118,7 +135,19 @@ public class EmailCodeService {
      * 校验并消费注册验证码。错误、过期、已用过统一返回 A0106；不累加输错次数。
      */
     public void verifyRegisterCode(String email, String code) {
-        Long result = redisTemplate.execute(VERIFY_AND_DELETE, List.of(CODE_KEY_PREFIX + email), code);
+        verifyCode(SCENE_REGISTER, email, code);
+    }
+
+    /**
+     * 校验并消费修改邮箱验证码。
+     */
+    public void verifyChangeCode(String email, String code) {
+        verifyCode(SCENE_CHANGE, email, code);
+    }
+
+    private void verifyCode(String scene, String email, String code) {
+        Long result = redisTemplate.execute(VERIFY_AND_DELETE,
+                List.of(CODE_KEY_PREFIX + scene + ":" + email), code);
         if (result == null || result != 1L) {
             throw new BaseException(CodeEnum.EMAIL_CODE_ERROR);
         }

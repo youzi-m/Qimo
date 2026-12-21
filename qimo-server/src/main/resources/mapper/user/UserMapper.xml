@@ -9,6 +9,7 @@
         <set>
             <if test="username != null">username = #{username},</if>
             <if test="passwordHash != null and passwordHash != ''">password_hash = #{passwordHash},</if>
+            <if test="email != null and email != ''">email = #{email},</if>
             <if test="avatar != null and avatar != ''">avatar = #{avatar},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
         </set>

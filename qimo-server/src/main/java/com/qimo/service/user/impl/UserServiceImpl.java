@@ -8,6 +8,7 @@ import com.qimo.mapper.user.AuthMapper;
 import com.qimo.mapper.user.UserMapper;
 import com.qimo.pojo.dto.ChangePasswordDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
+import com.qimo.pojo.dto.UpdateEmailDTO;
 import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
 import com.qimo.pojo.entity.User;
@@ -15,6 +16,7 @@ import com.qimo.pojo.entity.WebUser;
 import com.qimo.pojo.entity.WechatUser;
 import com.qimo.service.user.UserService;
 import com.qimo.infra.auth.UserTokenService;
+import com.qimo.infra.mail.EmailCodeService;
 import com.qimo.infra.oss.OssStorage;
 import com.qimo.util.AvatarUrlBuilder;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +53,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserTokenService userTokenService;
+
+    @Autowired
+    private EmailCodeService emailCodeService;
 
     /**
      * 修改密码。
@@ -222,6 +227,57 @@ public class UserServiceImpl implements UserService {
         // 6. 尽力清理旧头像（只清 qimo/avatar/ 下自己的旧图，默认头像不受影响）
         ossStorage.deleteByUrl(oldUrl);
         return newUrl;
+    }
+
+    /**
+     * 发送修改邮箱验证码：仅 Web 账号，发到新邮箱。
+     * 新邮箱不能与当前邮箱相同（A0118），也不能已被其他账号占用（A0111）。
+     * 同邮箱 60 秒冷却、每日次数上限与注册场景各自独立（Redis key 场景 change）。
+     */
+    @Override
+    public void sendChangeEmailCode(String email) {
+        WebUser webUser = getCurrentWebUser();
+        String normalizedEmail = EmailCodeService.normalizeEmail(email);
+
+        if (normalizedEmail.equals(webUser.getEmail())) {
+            throw new BaseException(CodeEnum.EMAIL_SAME);
+        }
+
+        WebUser exists = authMapper.selectWebUserByEmail(normalizedEmail);
+        if (exists != null) {
+            throw new BaseException(CodeEnum.EMAIL_EXISTS);
+        }
+
+        emailCodeService.sendChangeCode(normalizedEmail);
+    }
+
+    /**
+     * 修改邮箱：校验并消费验证码后更新 webuser.email，返回新邮箱。
+     * 仅 Web 账号；并发下由 uk_email 唯一索引兜底（DuplicateKeyException 由全局异常处理器转 A0111）。
+     * 邮箱不是登录凭证，不注销会话。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String updateEmail(UpdateEmailDTO dto) {
+        WebUser webUser = getCurrentWebUser();
+        String normalizedEmail = EmailCodeService.normalizeEmail(dto.getEmail());
+
+        if (normalizedEmail.equals(webUser.getEmail())) {
+            throw new BaseException(CodeEnum.EMAIL_SAME);
+        }
+
+        // 查重要在消费验证码之前，避免重复时白白消耗验证码
+        WebUser exists = authMapper.selectWebUserByEmail(normalizedEmail);
+        if (exists != null && !exists.getId().equals(webUser.getId())) {
+            throw new BaseException(CodeEnum.EMAIL_EXISTS);
+        }
+
+        emailCodeService.verifyChangeCode(normalizedEmail, dto.getCode());
+
+        webUser.setEmail(normalizedEmail);
+        webUser.setUpdateTime(LocalDateTime.now());
+        userMapper.updateWebUser(webUser);
+        return normalizedEmail;
     }
 
     /**
