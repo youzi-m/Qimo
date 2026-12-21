@@ -5,10 +5,12 @@ import com.qimo.common.exception.BaseException;
 import com.qimo.pojo.vo.BindCodeVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -33,6 +35,14 @@ public class BindCodeService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /** 一次性消费：值取到就删，避免并发下同一个码被用两次。 */
+    private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>(
+            "local value = redis.call('GET', KEYS[1])\n"
+                    + "if not value then return nil end\n"
+                    + "redis.call('DEL', KEYS[1])\n"
+                    + "return value",
+            String.class);
+
     @Autowired
     private StringRedisTemplate redisTemplate;
 
@@ -56,5 +66,18 @@ public class BindCodeService {
             }
         }
         throw new BaseException(CodeEnum.SYSTEM_ERROR);
+    }
+
+    /**
+     * 原子取走绑定码：存在才 GET + DEL，返回 webUserId。
+     *
+     * @throws BaseException 绑定码不存在、已过期或已使用（A0115）
+     */
+    public Long consume(String code) {
+        String value = redisTemplate.execute(CONSUME_SCRIPT, List.of(CODE_KEY_PREFIX + code));
+        if (value == null) {
+            throw new BaseException(CodeEnum.BIND_CODE_INVALID);
+        }
+        return Long.valueOf(value);
     }
 }

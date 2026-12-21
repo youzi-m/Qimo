@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.qimo.mapper.user.AccountBindMapper">
+
+    <!-- 按 id 升序锁两个用户根行；后续的状态校验必须在拿到锁之后做 -->
+    <select id="lockUsers" resultType="com.qimo.pojo.entity.User">
+        select id, web_id, wx_id, create_time, update_time
+        from user
+        where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        order by id
+        for update
+    </select>
+
+    <select id="countLibraries" resultType="int">
+        select count(*) from library where user_id = #{userId}
+    </select>
+
+    <select id="countQuestions" resultType="int">
+        select count(*)
+        from question q
+        join library l on q.library_id = l.id
+        where l.user_id = #{userId}
+    </select>
+
+    <update id="moveLibraries">
+        update library set user_id = #{toUserId} where user_id = #{fromUserId}
+    </update>
+
+    <update id="moveImportTasks">
+        update import_task set user_id = #{toUserId} where user_id = #{fromUserId}
+    </update>
+
+    <update id="moveQuizSessions">
+        update quiz_session set user_id = #{toUserId} where user_id = #{fromUserId}
+    </update>
+
+    <update id="moveAnswerRecords">
+        update answer_record set user_id = #{toUserId} where user_id = #{fromUserId}
+    </update>
+
+    <update id="moveWrongQuestions">
+        update wrong_question set user_id = #{toUserId} where user_id = #{fromUserId}
+    </update>
+
+    <update id="moveAnswerLogs">
+        update question_answer_log
+        set operator_id = #{toUserId}
+        where operator_id = #{fromUserId}
+    </update>
+
+    <select id="countResidual" resultType="int">
+        select
+          (select count(*) from library where user_id = #{userId})
+        + (select count(*) from import_task where user_id = #{userId})
+        + (select count(*) from quiz_session where user_id = #{userId})
+        + (select count(*) from answer_record where user_id = #{userId})
+        + (select count(*) from wrong_question where user_id = #{userId})
+        + (select count(*) from question_answer_log where operator_id = #{userId})
+    </select>
+
+    <delete id="deleteUser">
+        delete from user where id = #{userId}
+    </delete>
+
+    <update id="updateRootWxId">
+        update user
+        set wx_id = #{wxId}, update_time = #{updateTime}
+        where id = #{userId}
+    </update>
+
+    <insert id="insertMergeLog" parameterType="com.qimo.pojo.entity.UserMergeLog"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into user_merge_log
+            (from_user_id, to_user_id, library_count, question_count, create_time)
+        values
+            (#{fromUserId}, #{toUserId}, #{libraryCount}, #{questionCount}, #{createTime})
+    </insert>
+</mapper>

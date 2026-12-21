@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * 登录 / 注册 / 管理员登录 / 发送注册验证码 / 生成绑定码的 IP 限流配置，对应 {@code qimo.rate-limit.*}。
+ * 登录 / 注册 / 管理员登录 / 发送注册验证码 / 生成绑定码 / 提交绑定码的 IP 限流配置，对应 {@code qimo.rate-limit.*}。
  * <p>每个场景按「同一 IP 在 windowSeconds 内最多的请求次数」计数；超限返回 A0401。
  * 微信登录暂不限流。窗口从该 IP 第一次请求开始计算，过期后自动清零。
  */
@@ -30,6 +30,9 @@ public class RateLimitProperties {
 
     /** 生成绑定码：默认 10 次 / 60 秒。 */
     private Bucket bindCode = new Bucket(10, 60);
+
+    /** 提交绑定码：默认 10 次 / 60 秒。 */
+    private Bucket bind = new Bucket(10, 60);
 
     /** 单个场景的阈值与窗口。 */
     @Data

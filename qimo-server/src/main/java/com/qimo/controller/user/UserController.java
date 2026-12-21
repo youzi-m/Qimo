@@ -5,11 +5,15 @@ import com.qimo.pojo.dto.ChangePasswordDTO;
 import com.qimo.pojo.dto.UpdateAvatarDTO;
 import com.qimo.pojo.dto.UpdateNicknameDTO;
 import com.qimo.pojo.dto.UpdateUsernameDTO;
+import com.qimo.pojo.dto.BindDTO;
 import com.qimo.pojo.vo.BindCodeVO;
+import com.qimo.pojo.vo.BindStatusVO;
+import com.qimo.pojo.vo.BindVO;
 import com.qimo.service.user.AccountBindService;
 import com.qimo.service.user.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -81,5 +85,22 @@ public class UserController {
     @PostMapping("/bind-code")
     public Result<BindCodeVO> createBindCode() {
         return Result.success(accountBindService.createBindCode());
+    }
+
+    /**
+     * 提交绑定码（小程序，账号互通）。
+     */
+    @PostMapping("/bind")
+    public Result<BindVO> bind(@RequestBody @Valid BindDTO dto) {
+        return Result.success(accountBindService.bind(dto));
+    }
+
+    /**
+     * 查询绑定状态（Web、小程序共用，账号互通）。
+     * 不接入 IP 限流：Web 绑定弹窗会每 3 秒轮询一次。
+     */
+    @GetMapping("/bind-status")
+    public Result<BindStatusVO> bindStatus() {
+        return Result.success(accountBindService.bindStatus());
     }
 }

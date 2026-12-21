@@ -120,6 +120,27 @@ public class UserTokenService {
         }
     }
 
+    /**
+     * 注销该用户的全部会话（用于合并后旧的小程序根）。
+     * <p>先查用户会话索引，再逐个删除会话白名单 key，最后删除索引本身。
+     *
+     * @param userId 用户根表 id
+     */
+    public void revokeAllSessions(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        String userSessionsKey = userSessionsKey(userId);
+        Set<String> jtis = redisTemplate.opsForSet().members(userSessionsKey);
+        if (jtis == null || jtis.isEmpty()) {
+            return;
+        }
+        for (String jti : jtis) {
+            redisTemplate.delete(sessionKey(jti));
+        }
+        redisTemplate.delete(userSessionsKey);
+    }
+
     /** auth:token:{jti} */
     private String sessionKey(String jti) {
         return SESSION_KEY_PREFIX + jti;

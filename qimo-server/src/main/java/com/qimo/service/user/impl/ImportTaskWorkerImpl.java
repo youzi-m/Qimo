@@ -101,18 +101,25 @@ public class ImportTaskWorkerImpl implements ImportTaskWorker {
             throw new BaseException(CodeEnum.QUESTION_LIMIT_EXCEEDED);
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        Library library = Library.builder()
-                .userId(task.getUserId())
-                .title(buildTitle(task.getFileName()))
-                .questionType(task.getQuestionType())
-                .questionCount(candidates.size())
-                .createTime(now)
-                .updateTime(now)
-                .build();
-
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
+            // 事务内先锁行重读任务所属用户：合并事务可能已把该任务改挂到 Web 根，
+            // 若还用解析前读到的 task.userId，会往已删除的 wxRoot 下新建题库。
+            Long ownerId = importTaskMapper.selectUserIdForUpdate(task.getId());
+            if (ownerId == null) {
+                throw new IllegalStateException("任务所属用户不存在，taskId=" + task.getId());
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            Library library = Library.builder()
+                    .userId(ownerId)
+                    .title(buildTitle(task.getFileName()))
+                    .questionType(task.getQuestionType())
+                    .questionCount(candidates.size())
+                    .createTime(now)
+                    .updateTime(now)
+                    .build();
+
             // 2. 先建题库，拿到自增 id
             int row = libraryMapper.insertLibrary(library);
             if ( row!= 1 || library.getId() == null) {

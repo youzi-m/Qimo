@@ -36,6 +36,10 @@ public interface ImportTaskMapper {
     @Select("select * from import_task where id = #{taskId} and status = 1")
     ImportTask selectById(Long taskId);
 
+    /** Worker 入库事务内重读任务所属用户并锁行（合并事务可能已把任务改挂到新根）。 */
+    @Select("select user_id from import_task where id = #{taskId} for update")
+    Long selectUserIdForUpdate(@Param("taskId") Long taskId);
+
     /** 前端轮询查任务，不限状态。SQL 见 ImportTaskMapper.xml */
     ImportTask selectAnyStatusById(@Param("taskId") Long taskId);
 

@@ -83,12 +83,13 @@ public class AuthServiceImpl implements AuthService {
         // 4. 签发 token 并登记 Redis 会话白名单
         String token = userTokenService.createToken(user.getId(), ChannelConstant.WEB);
 
-        // 5. 组装用户信息
+        // 5. 组装用户信息；bound = 已绑定微信（根表 wx_id 非空），Web 端不返回 boundUsername
         UserVO userVO = UserVO.builder()
                 .id(user.getId())
                 .username(webUser.getUsername())
                 .nickname(null)
                 .avatar(avatarUrlBuilder.toUrl(webUser.getAvatar()))
+                .bound(user.getWxId() != null)
                 .build();
 
         return LoginVO.builder().token(token).user(userVO).build();
@@ -212,11 +213,20 @@ public class AuthServiceImpl implements AuthService {
         // 5. 签发 token 并登记 Redis 会话白名单，channel = MINI
         String token = userTokenService.createToken(user.getId(), ChannelConstant.MINI);
 
-        // 6. 组装用户信息：小程序端 username 恒为 null，nickname/avatar 取 wechatuser
+        // 6. 组装用户信息：小程序端 username 恒为 null，nickname/avatar 取 wechatuser；
+        //    bound = 已绑定 Web 账号（根表 web_id 非空），已绑定时带上 Web 账号名用于展示
+        boolean bound = user.getWebId() != null;
+        String boundUsername = null;
+        if (bound) {
+            WebUser boundWebUser = userMapper.selectWebUserById(user.getWebId());
+            boundUsername = boundWebUser == null ? null : boundWebUser.getUsername();
+        }
         UserVO userVO = UserVO.builder()
                 .id(user.getId())
                 .nickname(wechatUser.getNickname())
                 .avatar(wechatUser.getAvatar())
+                .bound(bound)
+                .boundUsername(boundUsername)
                 .build();
 
         return LoginVO.builder()
