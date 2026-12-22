@@ -20,3 +20,6 @@ logs/
 # 系统
 .DS_Store
 Thumbs.db
+
+# 本机开发配置（含数据库密码 / 开发 JWT 密钥），不入库
+qimo-server/src/main/resources/application-dev.yml

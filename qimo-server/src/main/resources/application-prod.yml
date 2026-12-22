@@ -1,0 +1,24 @@
+# 生产环境：密钥与连接信息全部由环境变量注入
+logging:
+  level:
+    root: warn
+    com.qimo: info
+  file:
+    name: /app/logs/qimo.log
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB
+      max-history: 180
+      total-size-cap: 3GB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+qimo:
+  jwt:
+    secret: ${JWT_SECRET}
+  storage:
+    public-base-url: ${OSS_PUBLIC_BASE_URL}

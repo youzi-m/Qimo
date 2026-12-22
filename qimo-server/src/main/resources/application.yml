@@ -13,7 +13,7 @@ spring:
   application:
     name: qimo
   profiles:
-    active: dev
+    active: ${SPRING_PROFILES_ACTIVE:dev}
   servlet:
     encoding:
       charset: UTF-8
