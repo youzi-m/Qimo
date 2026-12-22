@@ -38,6 +38,22 @@
         update quiz_session set user_id = #{toUserId} where user_id = #{fromUserId}
     </update>
 
+    <!-- 用 for update 读最新已提交数据：普通读走事务快照，可能漏掉 Web 端刚新建的会话 -->
+    <select id="lockLatestOngoingSessionId" resultType="java.lang.Long">
+        select id
+        from quiz_session
+        where user_id = #{userId} and status = 0
+        order by create_time desc, id desc
+        limit 1
+        for update
+    </select>
+
+    <update id="finishOtherOngoingSessions">
+        update quiz_session
+        set status = 1, finish_time = #{finishTime}
+        where user_id = #{userId} and status = 0 and id != #{keepId}
+    </update>
+
     <update id="moveAnswerRecords">
         update answer_record set user_id = #{toUserId} where user_id = #{fromUserId}
     </update>

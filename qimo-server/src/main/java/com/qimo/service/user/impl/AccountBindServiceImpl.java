@@ -131,7 +131,7 @@ public class AccountBindServiceImpl implements AccountBindService {
     }
 
     /**
-     * 在一个事务里完成合并：锁两个根 → 校验 → 统计 → 迁六表 → 残留校验 → 删根 → 写 wx_id → 日志。
+     * 在一个事务里完成合并：锁两个根 → 校验 → 统计 → 迁六表 → 只留一局进行中 → 残留校验 → 删根 → 写 wx_id → 日志。
      * 任何一步抛异常，TransactionTemplate 都会回滚整个事务。
      */
     private MergeOutcome merge(Long webUserId, Long wxUserId) {
@@ -179,6 +179,12 @@ public class AccountBindServiceImpl implements AccountBindService {
         accountBindMapper.moveAnswerRecords(wxUserId, webUserId);
         accountBindMapper.moveWrongQuestions(wxUserId, webUserId);
         accountBindMapper.moveAnswerLogs(wxUserId, webUserId);
+
+        //    两端可能各有一局进行中，合并后只保留最新的一局（BR-SESSION-01），其余置为已结束；答题记录与错题不动
+        Long keepSessionId = accountBindMapper.lockLatestOngoingSessionId(webUserId);
+        if (keepSessionId != null) {
+            accountBindMapper.finishOtherOngoingSessions(webUserId, keepSessionId, LocalDateTime.now());
+        }
 
         // 5. 残留校验：漏迁任何一张表就整体回滚
         if (accountBindMapper.countResidual(wxUserId) > 0) {

@@ -30,7 +30,7 @@
         select id, user_id, library_id, status, order_mode, total, finish_time, create_time
         from quiz_session
         where user_id = #{userId} and status = 0
-        order by create_time desc
+        order by create_time desc, id desc
         limit 1
     </select>
 

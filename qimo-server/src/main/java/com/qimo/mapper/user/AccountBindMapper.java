@@ -36,6 +36,18 @@ public interface AccountBindMapper {
 
     int moveQuizSessions(@Param("fromUserId") Long fromUserId, @Param("toUserId") Long toUserId);
 
+    /**
+     * 锁定并返回该用户最新一局进行中会话的 id，没有则为 null（排序与 QuizSessionMapper.selectOngoingByUser 一致）。
+     */
+    Long lockLatestOngoingSessionId(@Param("userId") Long userId);
+
+    /**
+     * 结束该用户除 keepId 以外的进行中会话。
+     */
+    int finishOtherOngoingSessions(@Param("userId") Long userId,
+                                   @Param("keepId") Long keepId,
+                                   @Param("finishTime") LocalDateTime finishTime);
+
     int moveAnswerRecords(@Param("fromUserId") Long fromUserId, @Param("toUserId") Long toUserId);
 
     int moveWrongQuestions(@Param("fromUserId") Long fromUserId, @Param("toUserId") Long toUserId);
