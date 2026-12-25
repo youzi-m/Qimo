@@ -37,7 +37,7 @@ public class ChooseParser implements DocxQuestionParser {
     private static final String[] CHOICE_WORDS = {"选择", "单选", "多选", "不定项"};
     /** 章节标题里表示其他题型的词。 */
     private static final String[] OTHER_WORDS = {"判断", "填空", "简答", "名词解释", "计算", "论述", "程序",
-            "案例", "分析", "解答", "应用", "操作", "阅读", "写作", "作图", "证明"};
+            "案例", "分析", "解答", "应用", "操作", "阅读", "写作", "作图", "证明", "知识点"};
     /** 题号后面紧跟数字的行，例如「3.15个进程」「23、2007年」。 */
     private static final Pattern NUMBER_THEN_DIGIT = Pattern.compile("^(\\d+)\\s*[.、．](\\d)(.*)$", Pattern.DOTALL);
     /** 题号：「1.」「1、」「（1）」「(1)」；(?!\d) 用来排除「1.5 倍」这种小数开头。 */

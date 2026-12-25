@@ -2,11 +2,14 @@ package com.qimo.parser;
 
 import com.qimo.common.exception.BaseException;
 import com.qimo.pojo.dto.QuestionCandidateDTO;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.List;
 import java.util.stream.Stream;
@@ -27,6 +30,12 @@ class ChooseParserTest {
             assertNotNull(in, "缺少测试样例: " + fileName);
             return parser.parse(in);
         }
+    }
+
+    private ParseResult parse(XWPFDocument document) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        document.write(out);
+        return parser.parse(new ByteArrayInputStream(out.toByteArray()));
     }
 
     static Stream<Arguments> validFixtures() {
@@ -125,6 +134,25 @@ class ChooseParserTest {
 
         assertNull(questions.get(0).getRawAnswer());
         assertNull(questions.get(1).getRawAnswer());
+    }
+
+    @Test
+    void recognizesKnowledgePointHeadingWithoutFollowingQuestionNumber() throws Exception {
+        try (XWPFDocument document = new XWPFDocument()) {
+            document.createParagraph().createRun().setText("一、选择题");
+            document.createParagraph().createRun().setText("1. 第一题");
+            document.createParagraph().createRun().setText("A. 甲");
+            document.createParagraph().createRun().setText("B. 乙");
+            document.createParagraph().createRun().setText("答案：A");
+            document.createParagraph().createRun().setText("二、知识点");
+            document.createParagraph().createRun().setText("Spring IoC 概念");
+            document.createParagraph().createRun().setText("1. 容器负责对象创建。");
+
+            ParseResult result = parse(document);
+            assertEquals(1, result.questions().size());
+            assertEquals("A", result.questions().get(0).getRawAnswer());
+            assertEquals(1, result.skipCount());
+        }
     }
 
     @Test

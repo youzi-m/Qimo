@@ -46,7 +46,7 @@ final class DocxTextReader {
 
     /**
      * 摊平后的一段正文：段号从 1 起，text 已去首尾空白并统一全角空格。
-     * marked = 红色字体或 Word 字符下划线（填空内联答案用）；
+     * marked = Word 字符下划线（填空内联答案用）；
      * red = 红色字体（选择题选项答案只看红色，不看下划线）。
      */
     record Line(int number, String text, BitSet marked, BitSet red) {
@@ -55,7 +55,7 @@ final class DocxTextReader {
         }
     }
 
-    /** 一段正文的两种标记：红色字体 + Word 字符下划线并集，以及其中的红色字体。 */
+    /** 一段正文的两种标记：Word 字符下划线，以及其中的红色字体。 */
     private record Marks(BitSet marked, BitSet red) {
     }
 
@@ -181,8 +181,7 @@ final class DocxTextReader {
     private static void addLine(List<Line> lines, BitSet underlined, int number,
                                 XWPFParagraph paragraph, String text) {
         for (XWPFRun run : paragraph.getRuns()) {
-            var underline = run.getUnderline();
-            if (underline != null && underline != UnderlinePatterns.NONE) {
+            if (hasWordUnderline(run)) {
                 underlined.set(number);
                 break;
             }
@@ -219,7 +218,7 @@ final class DocxTextReader {
             if (index < 0) {
                 continue;
             }
-            if (isMarkedRun(run)) {
+            if (hasWordUnderline(run)) {
                 marked.set(index, index + runText.length());
             }
             if (isRedRun(run)) {
@@ -230,11 +229,8 @@ final class DocxTextReader {
         return new Marks(marked, red);
     }
 
-    /** 红色字体或 Word 字符下划线作为标记；其他颜色不算。 */
-    private static boolean isMarkedRun(XWPFRun run) {
-        if (isRedRun(run)) {
-            return true;
-        }
+    /** 是否带 Word 字符下划线；填空内联答案不依赖红色字体。 */
+    private static boolean hasWordUnderline(XWPFRun run) {
         UnderlinePatterns underline = run.getUnderline();
         return underline != null && underline != UnderlinePatterns.NONE;
     }

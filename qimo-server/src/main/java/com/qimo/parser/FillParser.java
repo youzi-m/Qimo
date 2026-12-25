@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * DOCX 填空题解析器。
- * <p>只认下划线或红色：空位由连续下划线标出；红色字体或带 Word 字符下划线的文字算内联答案，
+ * <p>空位由连续下划线标出；带 Word 字符下划线的文字算内联答案，红色字体单独不算，
  * 黑色字面下划线夹文字按旧版启发式；括号不参与空位识别，按普通正文保留。
  * 内联答案优先，{@code 答案：} 行只给没有内联答案的空位按顺序补答案。
  * <p>同 {@link ChooseParser} 一样按题号切题、按章节标题区分题型区域；
@@ -35,7 +35,8 @@ public class FillParser implements DocxQuestionParser {
     private static final String[] FILL_WORDS = {"填空"};
     /** 章节标题里表示其他题型的词。 */
     private static final String[] OTHER_WORDS = {"选择", "单选", "多选", "不定项", "判断", "简答", "名词解释",
-            "计算", "论述", "程序", "案例", "分析", "解答", "应用", "操作", "阅读", "写作", "作图", "证明"};
+            "计算", "论述", "程序", "案例", "分析", "解答", "应用", "操作", "阅读", "写作", "作图", "证明",
+            "知识点"};
     /** 题号后面紧跟数字的行，例如「3.15个进程」「23、2007年」。 */
     private static final Pattern NUMBER_THEN_DIGIT = Pattern.compile("^(\\d+)\\s*[.、．](\\d)(.*)$", Pattern.DOTALL);
     /** 题号：「1.」「1、」「（1）」「(1)」；(?!\d) 用来排除「1.5 倍」这种小数开头。 */
@@ -54,7 +55,7 @@ public class FillParser implements DocxQuestionParser {
     private static final Pattern ANSWER_SPLIT = Pattern.compile("[;|；]");
     /** 规范答案上限，与 question.answer 等列的 varchar(256) 对齐。 */
     private static final int MAX_ANSWER_LENGTH = 256;
-    /** 红色字体 / Word 字符下划线标记出来的答案片段（由 annotate 加在题干文本里）。 */
+    /** Word 字符下划线标记出来的答案片段（由 annotate 加在题干文本里）。 */
     private static final char MARK_OPEN = '\uE000';
     private static final char MARK_CLOSE = '\uE001';
     /** 预处理后，标记片段在题干里替换成这个占位符，再统一扫描空位。 */
@@ -376,7 +377,7 @@ public class FillParser implements DocxQuestionParser {
     private record BlankScan(String stem, List<String> inline) {
     }
 
-    /** 颜色 / Word 字符下划线标记的文本片段，在 scanBlanks 前先包上哨兵字符。 */
+    /** Word 字符下划线标记的文本片段，在 scanBlanks 前先包上哨兵字符。 */
     private static String annotate(Line line) {
         String text = line.text();
         if (line.marked() == null || line.marked().isEmpty()) {
@@ -409,7 +410,7 @@ public class FillParser implements DocxQuestionParser {
     }
 
     /**
-     * 把颜色 / Word 下划线标记的片段（含紧贴它的字面空位下划线）替换成 MARK_TOKEN。
+     * 把 Word 下划线标记的片段（含紧贴它的字面空位下划线）替换成 MARK_TOKEN。
      * 标记片段的文字先 strip，空片段忽略。
      */
     private static MarkedSplit extractMarked(String stem) {
@@ -552,7 +553,8 @@ public class FillParser implements DocxQuestionParser {
      * 题干扫描：按出现顺序找出所有空位，同时把内联答案抹成占位。
      * <ul>
      *   <li>连续 2 个及以上下划线 = 普通空位；黑色字面下划线夹文字时按旧版启发式配对。</li>
-     *   <li>红色 / Word 字符下划线标记的片段 = 带内联答案的空位；紧贴它的字面空位下划线一起吸收。</li>
+     *   <li>Word 字符下划线标记的片段 = 带内联答案的空位；红色字体单独不算。</li>
+     *   <li>标记片段紧贴字面空位下划线时，两者合并成一个空位。</li>
      *   <li>括号不参与空位 / 答案识别，按普通正文原样保留。</li>
      * </ul>
      */
